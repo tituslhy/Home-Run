@@ -1,0 +1,119 @@
+// Plays a real gig in a real browser at phone size, then goes offline. Needs playwright and a server:
+//   npm start            (in one terminal)
+//   node tests/e2e.mjs   (in another; add a folder name to save screenshots)
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const url = process.env.URL || 'http://localhost:8080/';
+const shots = process.argv[2];
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+
+async function phone(name, fn) {
+  const cx = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined });
+  const page = await cx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(url);
+  await page.waitForTimeout(500);
+  const snap = (n) => shots && page.screenshot({ path: `${shots}/${name}-${n}.png`, fullPage: n.startsWith('full') });
+  await fn(page, snap, cx);
+  assert.deepEqual(errors, [], name);
+  await cx.close();
+  console.log('ok', name);
+}
+const pick = (page, id) => page.locator(`label:has(#${id})`).click();
+const text = (page, id) => page.locator(`#${id}`).innerText();
+const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 25000 });
+
+/** Press the big button through a whole gig. */
+async function play(page, snap = () => {}) {
+  await page.click('#play');
+  const seen = new Set();
+  for (let i = 0; i < 120 && await page.locator('#encore').isHidden(); i++) {
+    const label = await page.locator('#next').textContent();
+    if (!label) { await page.waitForTimeout(300); continue; }
+    if (label === 'Done early') await page.waitForTimeout(2900); // do at least one rep, come on
+    if (!seen.has(label)) { seen.add(label); await page.waitForTimeout(700); await snap(`show-${label.replace(/\W+/g, '-')}`); }
+    if (await page.locator('#feel').isVisible()) await page.click('[data-feel=easy]');
+    if (await page.locator('#next').textContent() !== label) continue; // it moved on by itself
+    await page.click('#next', { timeout: 2000 }).catch(() => {});
+    await page.waitForFunction(() => !document.getElementById('next').disabled || document.getElementById('show').hidden, null, { timeout: 15000 });
+  }
+  await page.waitForSelector('#encore:not([hidden])');
+}
+
+const jobs = {
+  gym: () => phone('gym', async (page, snap, cx) => {
+    await pick(page, 'minutes-8');
+    await snap('home'); await snap('full-home');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    assert.equal(await page.locator('#list li').count(), 3);
+    await play(page, snap);
+    await snap('encore');
+    const song = await text(page, 'song');
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#keep')]);
+    assert.match(file.suggestedFilename(), /\.wav$/);
+    await page.click('#listen');
+    await until(page, () => document.getElementById('listen').textContent === 'Stop');
+    await page.click('#home2');
+    assert.equal(await page.locator('#records button').count(), 1);
+    assert.equal(await text(page, 'fame'), 'Living room act');
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')));
+    assert.ok(saved.gigs[0].reps > 0 && saved.gigs[0].layers.length === 4, JSON.stringify(saved.gigs));
+    assert.ok(Object.values(saved.progress).some((p) => p.reps >= 10)); // "easy" made next time harder
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await cx.setOffline(true);
+    await page.reload();
+    await page.waitForSelector('#records button');
+    assert.ok((await text(page, 'records')).includes(song));
+    assert.ok(await page.evaluate(() => document.fonts.load('20px Bowlby').then((f) => f.length)));
+    await snap('full-offline');
+  }),
+  knee: () => phone('knee', async (page, snap) => {
+    await pick(page, 'minutes-15');
+    await page.click('#play');
+    await page.waitForTimeout(500);
+    await page.click('#next'); // ready
+    await until(page, () => document.getElementById('next').textContent === 'Skip warm-up');
+    await page.click('#next');
+    await until(page, () => document.getElementById('next').textContent === 'I\'m ready');
+    const first = await text(page, 'what');
+    await page.click('#ow');
+    await until(page, (was) => document.getElementById('what').textContent !== was, first);
+    await snap('swapped');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#paused:not([hidden])');
+    const before = await text(page, 'count');
+    await page.waitForTimeout(3500);
+    assert.equal(await text(page, 'count'), before);
+    await page.click('#leave');
+    await page.waitForSelector('#home:not([hidden])'); // no reps, no record, no guilt
+    assert.equal(await page.locator('#records button').count(), 0);
+  }),
+  girls: () => phone('girls', async (page, snap) => {
+    await pick(page, 'place-girls'); await pick(page, 'knee-2');
+    assert.equal(await page.locator('#minutes-25').count(), 0);
+    await snap('home');
+    await page.fill('#little', '<b>Bean</b>'); await page.locator('#little').blur();
+    await page.click('#play');
+    await page.waitForTimeout(400); await page.click('#next');
+    await until(page, () => document.getElementById('next').textContent === 'Skip warm-up');
+    await page.waitForTimeout(1200); await snap('show');
+    await page.click('#next');
+    await until(page, () => document.getElementById('next').textContent === 'I\'m ready');
+    await page.click('#next');
+    await until(page, () => document.getElementById('next').textContent === 'Done early');
+    await page.waitForTimeout(1500); await snap('set');
+    await page.click('#pause'); await page.click('#resume'); await page.waitForTimeout(3500);
+    await page.click('#pause'); await page.click('#leave');
+    await page.waitForSelector('#encore:not([hidden])');
+    await page.click('#home2');
+    await page.click('summary');
+    await page.fill('#backup', 'nonsense'); await page.click('#restore');
+    assert.match(await text(page, 'settingsnote'), /doesn.t look like/);
+    assert.equal(await page.locator('#records b b').count(), 0);
+  }),
+};
+const only = process.env.ONLY;
+try { await Promise.all((only ? [jobs[only]] : Object.values(jobs)).map((j) => j())); } finally { await browser.close(); }

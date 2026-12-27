@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dad Band</title>
+<meta name="claude:search" content="A phone workout app where one rep is one bar of music. Pick your time, place and how your knee feels, follow the animated dad, and each exercise adds an instrument until you have made a song. Bright pink gig-poster look, with a shelf of records you have earned. Also known as a strength trainer, home workout or interval coach.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Turn the dad bod into a dad band. Every rep plays a note, every workout makes a song.">
+<meta name="theme-color" content="#ff6f91">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dad Band">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="home">
+  <section class="poster">
+    <canvas id="poster" role="img" aria-label="A dad in a headband playing guitar, with his two girls on tambourine and drum"></canvas>
+    <h1>Dad Band</h1>
+    <p id="fame"></p>
+  </section>
+  <section class="book">
+    <p id="welcome"></p>
+    <form id="picks">
+      <fieldset><legend>How long have you got?</legend><div class="seg" id="minutes"></div></fieldset>
+      <fieldset><legend>Where's the gig?</legend><div class="seg" id="place"></div></fieldset>
+      <fieldset><legend>How's the knee?</legend><div class="seg" id="knee"></div></fieldset>
+      <p id="kneenote" role="status"></p>
+    </form>
+    <button id="play" class="big">Start the gig</button>
+  </section>
+  <section class="setlist">
+    <h2>Tonight's setlist</h2>
+    <ol id="list"></ol>
+    <button id="shuffle" class="quiet">Shuffle the setlist</button>
+  </section>
+  <section class="shelf">
+    <h2>Your records</h2>
+    <p id="shelfnote"></p>
+    <div id="records"></div>
+    <div id="stats"></div>
+  </section>
+  <section class="settings">
+    <h2>Backstage</h2>
+    <label class="row"><span>Coach talks out loud</span><input type="checkbox" id="voice"></label>
+    <label class="row"><span>Small ears nearby (no swearing)</span><input type="checkbox" id="mild"></label>
+    <label class="row"><span>The big one's name</span><input id="big" maxlength="14" autocomplete="off"></label>
+    <label class="row"><span>The little one's name</span><input id="little" maxlength="14" autocomplete="off"></label>
+    <details>
+      <summary>Move everything to another phone</summary>
+      <p>Everything lives on this phone only. Copy this text and paste it into the app on the other one.</p>
+      <textarea id="backup" rows="4" spellcheck="false" aria-label="Backup text"></textarea>
+      <div class="pair"><button id="copy" class="quiet">Copy backup</button><button id="restore" class="quiet">Restore from this text</button></div>
+    </details>
+    <p id="settingsnote" role="status"></p>
+    <p class="small">The moves lean on hip and thigh strength at shallow knee angles, which is the general guidance for kneecap pain. This app is not a physio. If the knee swells, locks or gives way, skip the gig and see one.</p>
+  </section>
+</main>
+
+<main id="show" hidden>
+  <header><button id="quit" class="icon" aria-label="End the gig">&times;</button><div id="bar"><i></i></div><span id="clock"></span></header>
+  <div id="band" aria-label="Who is playing"></div>
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div id="count" aria-live="off"></div>
+  <div class="words"><h2 id="what"></h2><p id="cue" role="status"></p></div>
+  <div id="feel" hidden>
+    <span>How was that?</span>
+    <div class="seg"><button data-feel="easy">Easy</button><button data-feel="good">Good</button><button data-feel="brutal">Brutal</button></div>
+  </div>
+  <footer>
+    <button id="ow" class="quiet">Knee says no</button>
+    <button id="next" class="big">I'm ready</button>
+    <button id="pause" class="quiet">Pause</button>
+  </footer>
+  <div id="paused" hidden><h2 id="pausetitle">Paused</h2><p>The band's having a smoke. They'll wait.</p>
+    <button id="resume" class="big">Back on stage</button><button id="leave" class="quiet">End the gig here</button></div>
+</main>
+
+<main id="encore" hidden>
+  <canvas id="party" aria-hidden="true"></canvas>
+  <p id="cheers"></p>
+  <div id="sleeve"></div>
+  <h2 id="song"></h2>
+  <p id="credits"></p>
+  <p id="promo"></p>
+  <button id="listen" class="big">Play my song</button>
+  <div class="pair"><button id="keep" class="quiet">Save as audio</button><button id="home2" class="quiet">Done</button></div>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
