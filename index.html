@@ -45,6 +45,7 @@
       <fieldset><legend>How's the knee?</legend><div class="seg" id="knee"></div></fieldset>
       <p id="kneenote" role="status"></p>
     </form>
+    <p id="rescued" role="status"></p>
     <button id="play" class="big">Turn up the heat</button>
     <nav aria-label="More">
       <button data-open="setlist">Setlist</button><button data-open="shelf" id="shelfbtn">Records</button><button data-open="settings">Backstage</button>
@@ -94,8 +95,9 @@
   <header><button id="quit" class="icon" aria-label="End the gig">&times;</button><div id="bar"><i></i></div><span id="clock"></span></header>
   <div id="band" aria-label="Who is playing"></div>
   <canvas id="stage" aria-hidden="true"></canvas>
+  <button id="turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg><b></b></button>
   <div id="count" aria-live="off"></div>
-  <div class="words"><h2 id="what"></h2><p id="cue" role="status"></p></div>
+  <div class="words"><h2 id="what"></h2><p id="cue" role="status"></p><p id="watch"></p></div>
   <div id="feel" hidden>
     <span>How was that?</span>
     <div class="seg"><button data-feel="easy">Easy</button><button data-feel="good">Good</button><button data-feel="brutal">Brutal</button></div>

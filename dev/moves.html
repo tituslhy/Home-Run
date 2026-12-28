@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Every move, every view</title>
+<style>body{margin:0;background:#2a0f38;color:#fff6f8;font:600 13px system-ui}canvas{display:block}</style>
+<canvas id="c"></canvas>
+<script type="module">
+// For checking the drawings: start, middle and end of every move, in every view it offers.
+// ?ids=clam,plank shows a few. ?default shows only the opening view. Not part of the app.
+import { MOVES } from '../js/moves.js';
+import { fitted, VIEWS } from '../js/figure.js';
+const q = new URLSearchParams(location.search), ids = q.get('ids')?.split(',');
+const rows = MOVES.filter((m) => !ids || ids.includes(m.id)).flatMap((m) => (q.has('default') ? m.views.slice(0, 1) : m.views).map((v) => [m, v]));
+const W = +(q.get('w') || 130), H = +(q.get('h') || 120), COLS = +(q.get('cols') || 3), c = document.getElementById('c'), d = 2;
+c.width = COLS * (W * 3 + 16) * d; c.height = Math.ceil(rows.length / COLS) * (H + 26) * d; c.style.width = `${c.width / d}px`;
+const g = c.getContext('2d'); g.scale(d, d);
+rows.forEach(([m, v], i) => {
+  const x = (i % COLS) * (W * 3 + 16), y = Math.floor(i / COLS) * (H + 26);
+  g.fillStyle = '#fff6f8'; g.font = '600 12px system-ui'; g.fillText(`${m.name}: ${VIEWS[v].name}`, x + 6, y + 14);
+  g.fillStyle = '#451a5c'; g.fillRect(x, y + 18, W * 3 + 8, H);
+  [0, 1, 2].forEach((b, j) => fitted(g, { x: x + j * W + 6, y: y + 22, w: W - 6, h: H - 8 }, m, b, m.loop ? b : b, { view: v }));
+});
+document.title = 'ready';
+</script>

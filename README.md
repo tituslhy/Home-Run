@@ -19,7 +19,7 @@ npm start        # then open http://localhost:8080
 There is nothing to build and nothing to install. It's plain JavaScript.
 
 **On your phone** it needs a real `https://` address, because phones only install web apps from one.
-Any static host will do: upload the folder as it is. Then open the address and
+Any static host will do: upload `index.html`, `sw.js`, `manifest.webmanifest` and the `css`, `js`, `fonts`, `icons` and `vendor` folders. Never upload a `.env` file. Then open the address and
 
 - iPhone: Safari, Share, **Add to Home Screen**
 - Android: Chrome, menu, **Install app**

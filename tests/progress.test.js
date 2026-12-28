@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { byId } from '../js/moves.js';
 import { adapt, makePlan, rng, target } from '../js/plan.js';
-import { cameTrue, forecast, heatOf, proof, room, suggest } from '../js/progress.js';
+import { bank, cameTrue, forecast, heatOf, proof, room, suggest } from '../js/progress.js';
+import { DRAFT, saveDraft, takeDraft } from '../js/store.js';
 import { Session } from '../js/session.js';
 
 const MON = new Date(2026, 11, 28, 9), day = (n, h = 9) => new Date(2026, 11, 28 + n, h);
@@ -149,4 +150,20 @@ test('a tampered backup cannot smuggle anything in through your progress', async
   const { progress } = clean({ gigs: [], progress: { bridge: { reps: evil, kg: 0 }, press: { reps: 10, kg: evil }, plank: null, [evil]: { reps: 9, kg: 0 }, pulldown: { reps: 12, kg: 27.5, x: evil } } });
   assert.deepEqual(progress, { pulldown: { reps: 12, kg: 27.5 } });
   assert.deepEqual(clean({ progress: 'x' }).progress, {});
+});
+
+test('a gig is banked the same way whether it finished or got cut off', () => {
+  const state = { gigs: [], progress: {} }, g = gig(MON, 8, { moves: ['bridge', 'plank'], reps: 20 });
+  bank(state, { record: g, feels: { bridge: 'good' } });
+  assert.deepEqual(state.gigs, [g]);
+  assert.equal(state.progress.bridge.reps, byId.bridge.reps[0] + 1);
+  assert.equal(state.progress.plank.reps, byId.plank.reps[0]);
+});
+test('a draft survives a crash, comes back once, and rubbish is ignored', () => {
+  const box = {}, storage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = v; }, removeItem: (k) => { delete box[k]; } };
+  const draft = { record: { ...gig(MON, 3), seed: 4, bpm: 96, layers: ['drums'], moves: ['bridge'], reps: 9 }, feels: {} };
+  saveDraft(draft, storage);
+  assert.deepEqual(takeDraft(storage), draft);
+  assert.equal(takeDraft(storage), null);
+  for (const bad of ['{', 'null', '{}', '{"record":{"reps":0}}', '{"record":{"reps":5,"moves":"x"}}']) { box[DRAFT] = bad; assert.equal(takeDraft(storage), null, bad); }
 });

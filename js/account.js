@@ -1,5 +1,5 @@
 // Talks to Supabase. The phone always has its own copy, so nothing in here can stop a gig.
-import { clean } from './store.js';
+import { clean, DRAFT } from './store.js';
 import { canUse, fromRow, mergeGigs, mergeProfile, same, toProfile, toRow, waiting } from './sync.js';
 
 const URL = 'https://omezwcmiiagkafnuqcjp.supabase.co';
@@ -55,7 +55,7 @@ export class Account {
       const rows = await this.#pull();
       const remote = must(await this.client.from('profiles').select('details').maybeSingle())?.details;
       const there = [...rows.map((r) => r.id), ...await this.#push(waiting(this.getState().gigs, rows.map((r) => r.id)))];
-      const before = toProfile(this.getState());
+      const before = structuredClone(toProfile(this.getState())); // a copy: a tap changes the original while we wait
       const merged = mergeProfile(this.meta.base, before, remote);
       if (!same(merged, remote)) must(await this.client.from('profiles').upsert({ user_id: owner, details: merged, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }));
 
@@ -109,7 +109,7 @@ export class Account {
     return 'ok';
   }
   #forget() {
-    this.storage.removeItem(KEY); this.storage.removeItem(SESSION);
+    for (const k of [KEY, SESSION, DRAFT]) this.storage.removeItem(k);
     this.meta = { owner: null, email: '', sent: [], base: null };
     this.setState(clean(null));
     this.move('idle');

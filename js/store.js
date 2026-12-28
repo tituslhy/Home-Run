@@ -22,6 +22,18 @@ export function save(state) {
   try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; }
 }
 
+// The gig you are in the middle of. If a phone call closes the app, the reps you did still count.
+export const DRAFT = 'dadband.gig.v1';
+export function saveDraft(draft, storage = localStorage) { try { storage.setItem(DRAFT, JSON.stringify(draft)); } catch { /* full: nothing to be done mid-set */ } }
+export function dropDraft(storage = localStorage) { try { storage.removeItem(DRAFT); } catch { /* fine */ } }
+export function takeDraft(storage = localStorage) {
+  let d = null;
+  try { d = JSON.parse(storage.getItem(DRAFT)); } catch { /* cut off while writing */ }
+  dropDraft(storage);
+  const ok = d?.record?.reps > 0 && clean({ gigs: [d.record] }).gigs.length;
+  return ok ? { record: d.record, feels: d.feels && typeof d.feels === 'object' ? d.feels : {} } : null;
+}
+
 const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 export const daysSince = (iso, now = new Date()) => Math.round((midnight(now) - midnight(new Date(iso))) / 864e5);
 export function thisWeek(gigs, now = new Date()) { // weeks start on Monday

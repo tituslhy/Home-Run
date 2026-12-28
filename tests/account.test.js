@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Account } from '../js/account.js';
 import { gigId, same, toRow } from '../js/sync.js';
-import { clean } from '../js/store.js';
+import { clean, DRAFT } from '../js/store.js';
 
 const gig = (n, more = {}) => ({ date: new Date(1.79e12 + n * 36e5).toISOString(), title: 'Clam Jam', seed: n, bpm: 96, layers: ['drums'], moves: ['clam'], reps: 24, seconds: 480, place: 'gym', knee: 0, minutes: 8, best: { clam: 12 }, feels: ['good'], ...more });
 
@@ -148,4 +148,24 @@ test('signing out and deleting clear only when they should', async () => {
   assert.deepEqual(c.calls.at(-1), ['out', { scope: 'local' }]);
   assert.equal(p.state.gigs.length, 0);
   assert.equal(p.account.status().owner, null);
+});
+
+test('a choice made while a sync is running is kept, even when it changes the same object', async () => {
+  const c = cloud(), p = phone(c, { prefs: { minutes: 8, place: 'gym' } });
+  await p.login();
+  p.state.progress.bridge = { reps: 12, kg: 0 }; // something to upload
+  const from = c.from;
+  c.from = (table) => { const t = from(table); return { ...t, upsert: async (...a) => { p.state.prefs.place = 'home'; return t.upsert(...a); } }; };
+  await p.account.sync();
+  assert.equal(p.state.prefs.place, 'home');
+  c.from = from;
+  await p.account.sync();
+  assert.equal(c.profiles.a.details.prefs.place, 'home');
+});
+test('an interrupted gig does not outlive a sign-out', async () => {
+  const p = phone(cloud());
+  await p.login();
+  p.storage.setItem(DRAFT, '{}');
+  await p.account.signOut();
+  assert.equal(p.storage.getItem(DRAFT), null);
 });

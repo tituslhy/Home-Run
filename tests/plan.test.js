@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MOVES, byId } from '../js/moves.js';
-import { adapt, available, barSeconds, makePlan, seconds, swapFor, target } from '../js/plan.js';
+import { adapt, available, barSeconds, makePlan, seconds, setBars, swapFor, target } from '../js/plan.js';
 import { BAND, Session } from '../js/session.js';
 import { SONGS } from '../js/copy.js';
 
@@ -73,7 +73,10 @@ test('getting stronger: reps climb, then weight', () => {
   assert.deepEqual(target(m, p), { reps: 8, kg: 27.5 });
   p = adapt(m, p, 'brutal');
   assert.deepEqual(target(m, p), { reps: 8, kg: 25 });
-  assert.deepEqual(adapt(m, p, 'good').pulldown, { reps: 8, kg: 25 });
+  assert.deepEqual(adapt(m, p, 'good').pulldown, { reps: 9, kg: 25 }); // honest work leads somewhere too
+  for (let i = 0; i < 7; i++) p = adapt(m, p, 'good');
+  assert.deepEqual(target(m, p), { reps: 8, kg: 27.5 });
+  assert.deepEqual(adapt(byId.pushup, { pushup: { reps: 15, kg: 0 } }, 'good').pushup, { reps: 15, kg: 0 });
 });
 
 test('brutal bodyweight moves can drop below the normal range, but not to nothing', () => {
@@ -107,7 +110,7 @@ test('every gig ends, counts its reps, and fills the band in order', () => every
   const plan = makePlan(o);
   const s = new Session(plan);
   play(s);
-  assert.equal(s.reps, plan.items.reduce((n, i) => n + i.sets * i.reps, 0));
+  assert.equal(s.reps, plan.items.reduce((n, i) => n + i.sets * i.reps * (byId[i.id].sides ? 2 : 1), 0));
   assert.deepEqual(s.layers, BAND.slice(0, plan.items.length + 1));
 }));
 
@@ -169,13 +172,54 @@ test('floor moves start on their own, machines wait for you', () => {
   assert.ok(kit);
 });
 
-test('shoulder rolls are circles, not breathing', async () => {
-  const { poseFor } = await import('../js/draw.js');
-  const { byId: moves } = await import('../js/moves.js');
-  const at = [0, 1, 2, 3, 4].map((beat) => poseFor(moves.rolls, beat % 4, beat));
-  const [front, up, back, down, again] = at.map((p) => p.roll);
-  assert.ok(front[0] > 4 && back[0] < -4, 'forwards, then back');
-  assert.ok(up[1] < -4 && down[1] > 3, 'up, then down');
-  assert.ok(Math.hypot(front[0] - again[0], front[1] - again[1]) < 1e-6, 'round again every four beats');
-  assert.deepEqual(at[1].hip, at[3].hip); // the body stays still
+test('one-sided moves give each side the full reps, with time to turn over', () => {
+  for (const m of MOVES.filter((x) => x.sides)) {
+    const plan = { ...makePlan({ minutes: 8, place: 'home', seed: 1 }), items: [{ id: m.id, sets: 1, reps: 8, kg: 0 }] };
+    const s = new Session(plan), set = play(s).filter((x) => x.type === 'set');
+    assert.deepEqual(set.map((x) => (x.turning ? '-' : `${x.side}${x.rep}`)).join(' '), '01 02 03 04 05 06 07 08 - - 11 12 13 14 15 16 17 18');
+    assert.equal(s.reps, 16);
+    assert.deepEqual(s.best[m.id], { reps: 8, kg: 0 });
+    assert.equal(set.length, setBars(m, 8));
+  }
+});
+
+test('8 minutes is 8 minutes on the clock too, when you let floor moves start themselves', () => {
+  for (const minutes of [8, 15, 25]) for (const knee of [0, 1, 2]) for (let seed = 1; seed <= 25; seed++) {
+    const plan = makePlan({ minutes, place: 'home', knee, seed }), s = new Session(plan);
+    let bars = 0, spent = 0;
+    for (; bars < 2000 && s.step.type !== 'done'; bars++) {
+      const info = s.tick(), kit = byId[info.step.id]?.kit;
+      if (info.type === 'ready' && (info.step.item < 0 || (kit && ++spent >= 10))) { s.ready(); spent = 0; }
+    }
+    const min = (bars * barSeconds(plan.bpm)) / 60;
+    assert.ok(Math.abs(min - minutes) < 0.5, `${minutes} min, knee ${knee}, seed ${seed}: ${min.toFixed(2)}`);
+  }
+});
+
+test('the warm-up warms you up, and never drags on', () => every((o) => {
+  const plan = makePlan(o);
+  assert.notEqual(plan.warm.id, 'rolls');
+  if (o.knee < 2) assert.ok(['bike', 'march'].includes(plan.warm.id), plan.warm.id);
+  assert.ok(plan.warm.seconds <= 135, `${plan.warm.seconds}`);
+}));
+
+test('hard moves wait until you have a few gigs behind you', () => {
+  const uses = (gigs) => { for (let seed = 1; seed < 200; seed++) if (makePlan({ minutes: 25, place: 'home', knee: 0, seed, gigs }).items.some((i) => byId[i.id].later)) return true; return false; };
+  assert.ok(!uses([]));
+  assert.ok(uses(Array.from({ length: 6 }, () => ({ moves: [] }))));
+});
+
+test('four 8-minute gigs a week give every muscle group at least four sets', () => {
+  for (const place of ['gym', 'home']) {
+    const total = {}, runs = 60;
+    for (let r = 1; r <= runs; r++) {
+      const gigs = [];
+      for (let i = 0; i < 4; i++) {
+        const plan = makePlan({ minutes: 8, place, knee: 0, seed: r * 100 + i, gigs });
+        for (const it of plan.items) { const k = byId[it.id].slot; total[k] = (total[k] || 0) + it.sets; }
+        gigs.push({ moves: plan.items.map((i2) => i2.id) });
+      }
+    }
+    for (const k of ['hip', 'quad', 'pull', 'push', 'core']) assert.ok(total[k] / runs >= 4, `${place} ${k}: ${(total[k] / runs).toFixed(1)}`);
+  }
 });

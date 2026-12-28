@@ -1,10 +1,16 @@
 // A workout as a list of steps, advanced one bar of music at a time.
 // Everything starts on a barline, which is why your reps always land on the beat.
 import { byId } from './moves.js';
-import { barSeconds, REST, swapFor } from './plan.js';
+import { barSeconds, COOL_BARS, LOOSEN_BARS, READY_BARS, REST, setBars, swapFor, SWITCH_BARS } from './plan.js';
 
 export const BAND = ['drums', 'bass', 'keys', 'guitar', 'horns', 'choir', 'lead'];
-export const COOL_BARS = 16; // four breaths of four bars
+
+/** Which rep a bar of a set is: { side, rep, turning }. Reps are per side. */
+export function repAt(step, bar) {
+  if (!byId[step.id].sides) return { side: 0, rep: bar + 1, turning: false };
+  const second = bar - step.reps - SWITCH_BARS;
+  return bar < step.reps ? { side: 0, rep: bar + 1, turning: false } : { side: 1, rep: Math.max(0, second + 1), turning: second < 0 };
+}
 
 export class Session {
   constructor(plan) {
@@ -13,10 +19,11 @@ export class Session {
     this.restBars = Math.max(4, Math.round(REST / bar));
     this.steps = [
       { type: 'ready', id: plan.warm.id, item: -1 },
-      { type: 'warm', id: plan.warm.id, item: -1, bars: Math.round(plan.warm.seconds / bar) },
+      { type: 'warm', id: plan.warm.id, item: -1, bars: Math.round(plan.warm.seconds / bar) - LOOSEN_BARS },
+      { type: 'warm', id: 'rolls', item: -1, bars: LOOSEN_BARS },
     ];
     this.plan.items.forEach((it, i) => this.steps.push(...this.stepsFor(it, i, it.sets)));
-    this.steps.push({ type: 'cool', id: 'breathe', item: -1, bars: COOL_BARS }, { type: 'done', bars: Infinity });
+    this.steps.push({ type: 'cool', id: 'breathe', item: -1, bars: plan.coolBars ?? COOL_BARS }, { type: 'done', bars: Infinity });
     this.at = 0;
     this.bar = -1; // bar within the current step
     this.layers = [];
@@ -31,7 +38,7 @@ export class Session {
     const out = [{ type: 'ready', id: it.id, item: i }];
     for (let s = 1; s <= sets; s++) {
       if (s > 1) out.push({ type: 'rest', id: it.id, item: i, bars: this.restBars, next: s });
-      out.push({ type: 'set', id: it.id, item: i, bars: it.reps, set: s, sets, reps: it.reps, kg: it.kg, last: s === sets });
+      out.push({ type: 'set', id: it.id, item: i, bars: setBars(byId[it.id], it.reps), set: s, sets, reps: it.reps, kg: it.kg, last: s === sets });
     }
     return out;
   }
@@ -74,12 +81,15 @@ export class Session {
     const before = this.step;
     this.bar++;
     if (before.type === 'set' && this.bar > 0) { // the bar that just ended was a rep
-      this.reps++;
-      this.done[before.id] = (this.done[before.id] || 0) + 1;
-      if (this.bar > (this.best[before.id]?.reps || 0)) this.best[before.id] = { reps: this.bar, kg: before.kg || 0 };
+      const { rep, turning } = repAt(before, this.bar - 1);
+      if (!turning) {
+        this.reps++;
+        this.done[before.id] = (this.done[before.id] || 0) + 1;
+        if (rep > (this.best[before.id]?.reps || 0)) this.best[before.id] = { reps: rep, kg: before.kg || 0 };
+      }
     }
     let joined = null;
-    const auto = !byId[before.id]?.kit && before.item >= 0 && this.bar >= 9; // floor moves start themselves
+    const auto = !byId[before.id]?.kit && before.item >= 0 && this.bar >= READY_BARS; // floor moves start themselves
     const over = this.cut || (before.type === 'ready' ? (this.go || auto) : this.bar >= before.bars);
     if (over && before.type !== 'done') {
       if (before.type === 'ready' && !before.counted && !this.cut) { // one bar of count-in, then go
@@ -92,7 +102,7 @@ export class Session {
         const who = this.instrument;
         if (!this.layers.includes(who)) { this.layers.push(who); joined = who; }
       }
-      this.at++;
+      do this.at++; while (this.cut && before.type === 'warm' && this.step.type === 'warm'); // skipping the warm-up skips all of it
       this.bar = 0;
       this.go = this.cut = false;
     }
@@ -104,7 +114,7 @@ export class Session {
   info(type) {
     const s = this.step;
     return {
-      type, step: s, bar: this.bar, layers: [...this.layers],
+      type, step: s, bar: this.bar, ...(type === 'set' ? repAt(s, this.bar) : {}), layers: [...this.layers],
       solo: type === 'set' || type === 'warm' ? this.instrument : null,
       muffled: type === 'rest' || type === 'ready',
       progress: (this.at + Math.min(1, (this.bar + 1) / (s.bars || 9))) / this.steps.length,

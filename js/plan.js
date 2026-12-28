@@ -14,15 +14,22 @@ export function rng(seed) { // mulberry32
 
 export const barSeconds = (bpm) => 240 / bpm; // one rep is one bar
 export const REST = 24; // seconds between sets
-const setup = (m) => (m.kit ? 28 : 14); // seconds to get into position, for the estimate
+export const READY_BARS = 7; // floor moves start themselves after this, plus one bar of count-in
+export const SWITCH_BARS = 2; // time to turn over between sides
+export const COOL_BARS = 16; // four breaths of four bars
+export const LOOSEN_BARS = 6; // shoulder rolls to finish the warm-up
+const WARM_MOST = 120;
+const setup = (m, bar) => (m.kit ? 28 : (READY_BARS + 1) * bar); // seconds to get into position
+/** How long a set takes. Reps are per side, so one-sided moves take twice as long, plus the turn. */
+export const setBars = (m, reps) => (m.sides ? reps * 2 + SWITCH_BARS : reps);
+export const allReps = (it) => it.sets * it.reps * (byId[it.id].sides ? 2 : 1);
 
 const SHAPES = {
   8: ['leg', 'pull', 'push', 'core'],
   15: ['hip', 'pull', 'quad', 'push', 'core'],
   25: ['hip', 'pull', 'quad', 'push', 'hip', 'core'],
 };
-const WARM = { 8: 40, 15: 80, 25: 150 };
-const COOL = 42;
+const WARM = { 8: 40, 15: 80, 25: 120 };
 
 export const available = (place, knee) => MOVES.filter((m) => m.at.includes(place) && m.knee >= knee);
 
@@ -33,12 +40,12 @@ export function target(move, progress = {}) {
   return { reps: clamp(p.reps ?? move.reps[0]), kg: move.kg ? (p.kg ?? move.kg) : 0 };
 }
 
-/** After a set: 'easy', 'good' or 'brutal'. More reps first, then more weight. */
+/** After a set: 'easy', 'good' or 'brutal'. More reps first, then more weight. Good counts too, just more slowly. */
 export function adapt(move, progress, feel) {
   const { reps, kg } = target(move, progress);
   const next = { reps, kg };
-  if (feel === 'easy') {
-    if (reps < move.reps[1]) next.reps = Math.min(move.reps[1], reps + 2);
+  if (feel === 'easy' || feel === 'good') {
+    if (reps < move.reps[1]) next.reps = Math.min(move.reps[1], reps + (feel === 'easy' ? 2 : 1));
     else if (kg) Object.assign(next, { kg: kg + (kg < 15 ? 1 : 2.5), reps: move.reps[0] });
   } else if (feel === 'brutal') {
     if (reps > move.reps[0]) next.reps = Math.max(move.reps[0], reps - 2);
@@ -50,14 +57,14 @@ export function adapt(move, progress, feel) {
 
 export function seconds(plan) {
   const bar = barSeconds(plan.bpm);
-  const work = plan.items.reduce((t, it) => t + setup(byId[it.id]) + it.sets * it.reps * bar + (it.sets - 1) * REST, 0);
-  return plan.warm.seconds + work + COOL;
+  const work = plan.items.reduce((t, it) => t + setup(byId[it.id], bar) + it.sets * setBars(byId[it.id], it.reps) * bar + (it.sets - 1) * REST, 0);
+  return plan.warm.seconds + work + plan.coolBars * bar;
 }
 
 export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {}, gigs = [], seed = 1 }) {
   const rand = rng(seed);
   if (place === 'girls') minutes = Math.min(15, minutes); // let's be realistic
-  const pool = available(place, knee);
+  const pool = available(place, knee).filter((m) => !m.later || gigs.length >= 6);
   const last = new Map(); // how recently each move was played, to keep the setlist fresh
   gigs.forEach((g, i) => (g.moves || []).forEach((id) => last.set(id, i)));
   const used = new Set();
@@ -81,10 +88,12 @@ export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {},
     }
   }
 
+  const warm = knee < 2 ? pool.filter((m) => m.slot === 'warm' && m.knee < 2) : [byId.swings]; // get the legs warm whenever the knee allows
   const plan = {
     seed, minutes, place, knee,
     bpm: 88 + Math.floor(rand() * 7) * 2,
-    warm: { id: (choose('warm') || byId.rolls).id, seconds: WARM[minutes] },
+    warm: { id: warm[Math.floor(rand() * warm.length)].id, seconds: WARM[minutes] },
+    coolBars: COOL_BARS,
     items: picks.map((m) => ({ id: m.id, sets: 1, ...target(m, progress) })),
   };
   // Add sets round-robin while they still fit in the time you said you had.
@@ -97,7 +106,11 @@ export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {},
       else added = true;
     }
   }
-  plan.warm.seconds += Math.max(0, minutes * 60 - seconds(plan)); // spare time is a longer warm-up
+  // Spare time is a longer warm-up, up to a point. After that it is a few more slow breaths.
+  plan.warm.seconds += Math.max(0, minutes * 60 - seconds(plan));
+  const breath = 4 * barSeconds(plan.bpm), more = Math.max(0, Math.floor((plan.warm.seconds - WARM_MOST) / breath));
+  plan.coolBars += more * 4;
+  plan.warm.seconds -= more * breath;
   return plan;
 }
 

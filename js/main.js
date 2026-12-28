@@ -1,13 +1,15 @@
 import { byId } from './moves.js';
-import { adapt, makePlan, swapFor, target } from './plan.js';
-import { cameTrue, forecast, holdSeconds, proof, room, suggest } from './progress.js';
+import { makePlan, swapFor } from './plan.js';
+import { bank, cameTrue, forecast, holdSeconds, proof, room, suggest } from './progress.js';
 import { BAND, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
-import { BIG, breath, C, DAD, exercise, guitar, LITTLE, person } from './draw.js';
+import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
+import { exercise, fitted, VIEWS } from './figure.js';
+import { breath } from './poses.js';
 import { Coach } from './coach.js';
 import { cover } from './cover.js';
 import * as copy from './copy.js';
-import { clean, load, save } from './store.js';
+import { clean, dropDraft, load, save, saveDraft, takeDraft } from './store.js';
 import { Account, connect } from './account.js';
 import { mergeGigs, same } from './sync.js';
 
@@ -106,11 +108,11 @@ const PICKS = {
 };
 const KNEE_NOTE = ['', 'Keeping it gentle: no squats today.', 'Arms, core and easy hips only. If it\'s swollen, locking or giving way, skip this and get it seen.'];
 const label = (m) => (plan.place === 'girls' && m.kids) || m.name;
-const amount = (m, it) => (m.hold ? `${holdSeconds(it.reps, plan.bpm)} sec` : `${it.reps} reps`) + (it.kg ? `, ${it.kg} kg` : '');
+const amount = (m, it) => (m.hold ? `${holdSeconds(it.reps, plan.bpm)} sec` : `${it.reps} reps${m.sides ? ' each side' : ''}`) + (it.kg ? `, ${it.kg} kg${m.pair ? ' each hand' : ''}` : '');
 
 const shown = (degrees) => Math.floor(degrees + 0.05); // 99.6 is not boiling yet
 const span = (r) => `${Math.max(3, (r.degrees - 20) / 0.8)}%`;
-const feat = (m, x, bpm) => (m.hold ? `${holdSeconds(x.reps, bpm)} seconds` : `${x.reps} reps`) + (x.kg ? ` at ${x.kg} kg` : '');
+const feat = (m, x, bpm) => (m.hold ? `${holdSeconds(x.reps, bpm)} seconds` : `${x.reps} reps${m.sides ? ' each side' : ''}`) + (x.kg ? ` at ${x.kg} kg` : '');
 
 function newPlan() {
   plan = makePlan({ ...state.prefs, knee, progress: state.progress, gigs: state.gigs, seed: Math.floor(Math.random() * 1e6) });
@@ -136,7 +138,7 @@ function drawThumbs(t) {
   if (!$('setlist').open) return;
   for (const cv of $('list').querySelectorAll('canvas')) {
     const [g, w, h] = fit(cv);
-    exercise(g, w / 2, h - 5, 0.48, byId[cv.dataset.id], (t * 1.5) % 4, t * 1.5, { t, props: false });
+    fitted(g, { x: 1, y: 1, w: w - 2, h: h - 3 }, byId[cv.dataset.id], (t * 1.5) % 4, t * 1.5, { t });
   }
 }
 const climb = (m, { from, to }) => (to.kg > from.kg ? `${from.kg} \u2192 ${to.kg} kg` : m.hold ? `${feat(m, { reps: from.reps }, 94)} \u2192 ${feat(m, { reps: to.reps }, 94)}` : `${from.reps} \u2192 ${to.reps} reps`);
@@ -261,9 +263,10 @@ $('play').onclick = async () => {
   const ready = wake();
   coach.unlock();
   go('show');
+  $('rescued').textContent = '';
   gig = {
     session: new Session(plan), song: compose(plan.seed), queue: [], now: null, n: 0, total: 0,
-    next: null, began: Date.now(), hype: 0.2, flash: 0, bits: [], feels: {}, last: null, paused: false,
+    next: null, began: Date.now(), hype: 0.2, flash: 0, bits: [], feels: {}, last: null, paused: false, view: 0,
   };
   $('paused').hidden = true;
   $('feel').hidden = true;
@@ -305,23 +308,27 @@ function onBar(b) { // a new bar has just become audible
     gig.shout = { text: copy.JOINED[b.joined], until: ctx.currentTime + 3 };
     if (b.joined !== 'drums') band.cheer(b.t, 2.2);
   }
-  if (b.type === 'set' || b.type === 'warm') { gig.hype = Math.min(1, gig.hype + 0.08); if (b.type === 'set') buzz(18); }
+  if (b.type === 'set' || b.type === 'warm') { gig.hype = Math.min(1, gig.hype + 0.08); if (b.type === 'set' && !b.turning) buzz(18); }
 
   const fresh = b.bar === 0 && b.type !== 'count';
   if (fresh) {
     $('what').textContent = { cool: 'Slow it down', done: '' }[s.type] ?? label(m);
     $('cue').textContent = s.type === 'cool' ? copy.COOL : cue;
+    if (gig.showing !== s.id) { gig.showing = s.id; gig.view = 0; } // every move opens on its clearest side
+    $('watch').textContent = ['ready', 'warm', 'set'].includes(s.type) && m?.watch ? m.watch : '';
+    nameView();
     $('ow').style.visibility = s.item < 0 ? 'hidden' : '';
     $('next').disabled = false;
     $('next').textContent = { ready: 'I\'m ready', warm: 'Skip warm-up', set: 'Done early', rest: 'Skip rest', cool: 'Skip', done: '' }[s.type];
     const resting = s.type === 'rest' || (s.type === 'ready' && s.item > 0 && gig.last);
     $('feel').hidden = !resting;
+    if (resting) $('feel').firstElementChild.textContent = `${label(byId[gig.last])}: how was that?`;
     if (resting) for (const x of $('feel').querySelectorAll('button')) x.classList.toggle('on', gig.feels[gig.last] === x.dataset.feel);
   }
   if (b.type === 'ready' && fresh) {
     const it = plan2()[s.item];
     if (gig.last && wasType === 'set') coach.say(line(copy.SET_DONE));
-    coach.say(`${s.item < 0 ? 'Warm up' : 'Next'}: ${label(m)}. ${it ? `${m.hold ? '' : `${it.reps} reps${it.kg ? `, ${it.kg} kilos` : ''}. `}` : ''}${cue}`);
+    coach.say(`${s.item < 0 ? 'Warm up' : 'Next'}: ${label(m)}. ${it ? `${m.hold ? '' : `${it.reps} reps${m.sides ? ' each side' : ''}${it.kg ? `, ${it.kg} kilos${m.pair ? ' in each hand' : ''}` : ''}. `}` : ''}${cue}`);
   }
   if (b.type === 'rest' && fresh) {
     const l = line(kids ? copy.KIDS_REST : copy.REST);
@@ -331,15 +338,27 @@ function onBar(b) { // a new bar has just become audible
   if (b.type === 'count') coach.say(kids ? 'Ready? Steady?' : 'Here we go.', { urgent: true });
   if (b.type === 'set') {
     gig.last = s.id;
-    const left = s.reps - b.bar, half = Math.floor(s.reps / 2);
-    if (m.sides && b.bar === half) { coach.say(copy.SWITCH, { urgent: true }); $('cue').textContent = copy.SWITCH; } else if (left === 1) coach.say(line(copy.LAST));
+    const left = s.bars - b.bar, half = Math.floor(s.reps / 2);
+    if (b.turning) { if (b.bar === s.reps) coach.say(copy.SWITCH, { urgent: true }); } else if (left === 1) coach.say(line(copy.LAST));
     else if (NUMBERS[left] && !m.hold) coach.say(`${NUMBERS[left]} more.`);
-    else if (b.bar === half && s.reps >= 8) coach.say(line(copy.HALFWAY));
+    else if (!m.sides && b.bar === half && s.reps >= 8) coach.say(line(copy.HALFWAY));
   }
+  if (gig.session.reps && ['set', 'rest', 'ready', 'cool'].includes(b.type)) saveDraft({ record: recordNow(), feels: gig.feels });
   if (b.type === 'cool' && fresh) coach.say(copy.COOL);
   if (b.type === 'done') finish();
 }
 const plan2 = () => gig.session.plan.items;
+
+/** One button, so the screen stays calm: each tap walks round to the next useful side. */
+function nameView() {
+  const s = gig.now.step, m = byId[s.id], many = m?.views.length > 1 && !['cool', 'done'].includes(s.type);
+  $('turn').hidden = !many;
+  if (!many) return;
+  const name = VIEWS[m.views[gig.view % m.views.length]].name;
+  $('turn').querySelector('b').textContent = name;
+  $('turn').setAttribute('aria-label', `Turn him round. Showing: ${name}`);
+}
+$('turn').onclick = () => { if (gig?.now) { gig.view++; nameView(); } };
 
 $('next').onclick = () => { // everything lands on the beat, so show that the tap was heard
   if (!gig?.now) return;
@@ -363,7 +382,7 @@ $('feel').onclick = (e) => {
 };
 function pause() {
   if (!gig || gig.paused || gig.over) return;
-  gig.paused = true;
+  gig.paused = Date.now();
   coach.hush();
   ctx.suspend();
   $('paused').hidden = false;
@@ -372,6 +391,7 @@ function pause() {
 async function resume() {
   await ctx.resume();
   if (!gig) return;
+  gig.began += Date.now() - gig.paused; // the clock waits with you
   gig.paused = false;
   $('paused').hidden = true;
   screenOn();
@@ -380,13 +400,14 @@ $('pause').onclick = $('quit').onclick = pause;
 $('resume').onclick = resume;
 $('leave').onclick = async () => {
   await ctx.resume();
+  if (gig.paused) gig.began += Date.now() - gig.paused;
   // whatever is still ringing belongs to a gig that is over
   band.master.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
   band = new Band(ctx);
   coach.band = band;
   $('paused').hidden = true;
   if (gig.session.reps) finish();
-  else { endShow(); go('home'); renderHome(); }
+  else { dropDraft(); endShow(); go('home'); renderHome(); }
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('keydown', (e) => { if (!$('show').hidden && e.key === 'Escape') (gig?.paused ? resume() : pause()); });
@@ -424,8 +445,7 @@ function drawShow(dt, t) {
   g.fillStyle = gig.flash > 0 ? C.yellow : working ? C.pink : '#6b3490';
   g.beginPath(); g.ellipse(cx, floor + 4, Math.min(w * 0.42, 210) * (1 + pulse * 0.03), 19, 0, 0, 7); g.fill();
 
-  const digits = parseFloat(getComputedStyle($('count')).fontSize) * 0.9 + 30; // keep clear of the number
-  const scale = Math.max(0.9, Math.min((h - 40 - digits) / (m?.prop === 'pulldown' ? 122 : 100), w / 172, 3.4));
+  const digits = parseFloat(getComputedStyle($('count')).fontSize) * 0.9 + 34; // keep clear of the number
   if (b.type === 'cool') { // the breathing circle is the whole show
     const k = breath(total), R = Math.min(w, h) * (0.12 + 0.2 * k);
     g.fillStyle = C.teal; g.globalAlpha = 0.3; g.beginPath(); g.arc(cx, h * 0.42, R * 1.2, 0, 7); g.fill();
@@ -435,13 +455,15 @@ function drawShow(dt, t) {
   if (shown && b.type !== 'done') {
     const live = working || b.type === 'cool' || b.type === 'ready' || b.type === 'rest' || b.type === 'count';
     const q = b.type === 'rest' ? 0 : beat;
-    const move = b.type === 'rest' ? { ...shown, loop: shown.loop && 'breathe' } : shown;
-    if (plan.place === 'girls' && b.type !== 'cool') {
-      const o = { t, props: false }, hop = working ? Math.abs(Math.sin(total * Math.PI / 2)) * 9 : 0;
-      exercise(g, cx - w * 0.31, floor - 4 - hop, scale * 1.0, byId.march, q, total, { ...o, who: BIG });
-      exercise(g, cx + w * 0.33, floor - 2 - (hop ? 9 - hop : 0), scale * 1.0, byId.march, q, total + 1, { ...o, who: LITTLE, flip: true });
+    const girls = plan.place === 'girls' && b.type !== 'cool', still2 = b.type === 'rest', now = live && !still2;
+    const view = shown.views[gig.view % shown.views.length], flip = b.type === 'set' && b.side === 1;
+    if (girls) {
+      const hop = working ? Math.abs(Math.sin(total * Math.PI / 2)) * 9 : 0, kid = Math.min(2.6, (h - 40 - digits) / 104);
+      exercise(g, w * 0.13, floor - 4 - hop, kid, byId.march, q, total, { t, who: BIG, view: 'front' });
+      exercise(g, w * 0.87, floor - 2 - (hop ? 9 - hop : 0), kid, byId.march, q, total + 1, { t, who: LITTLE, view: 'front' });
     }
-    exercise(g, cx + (shown.prop === 'mat' && b.type !== 'cool' ? 6 * scale : 0), floor, b.type === 'cool' ? Math.min(scale, 1.5) : scale * (plan.place === 'girls' ? 0.8 : 1), move, live ? q : 0, live && b.type !== 'rest' ? total : t, { t, sweat: b.type === 'rest' ? 1 : s.last ? 0.8 : 0, smile: !(b.type === 'set' && s.reps - b.bar <= 2) });
+    const wide = girls ? w * 0.56 : w - 20, r = { x: (w - wide) / 2, y: digits, w: wide, h: floor + 6 - digits };
+    fitted(g, r, shown, now ? q : 0, now ? total : 0, { t, view, flip, sweat: still2 ? 1 : s.last ? 0.8 : 0, smile: !(b.type === 'set' && s.bars - b.bar <= 2) }, b.type === 'cool' ? 1.6 : 3.4);
   }
   crowd(g, w, h + 12, t, gig.hype, '#170720', 0.8);
   gig.bits = drawBits(g, w, h, gig.bits, dt);
@@ -449,8 +471,9 @@ function drawShow(dt, t) {
   // the big number
   let num = '', sub = '';
   if (b.type === 'set') {
-    if (m.hold) { num = Math.max(1, Math.ceil((s.reps - b.bar - beat / 4) * spb * 4)); sub = 'seconds'; } else { num = b.bar + 1; sub = `of ${s.reps}${m.sides ? (b.bar < Math.floor(s.reps / 2) ? ', side one' : ', side two') : ''}`; }
-    if (s.sets > 1) sub += `. Set ${s.set} of ${s.sets}`;
+    if (m.hold) { num = Math.max(1, Math.ceil((s.bars - b.bar - beat / 4) * spb * 4)); sub = 'seconds'; } else if (b.turning) sub = 'Turn over. Other side next.';
+    else { num = b.rep; sub = `of ${s.reps}${m.sides ? (b.side ? ', side two' : ', side one') : ''}`; }
+    if (s.sets > 1 && !b.turning) sub += `. Set ${s.set} of ${s.sets}`;
   } else if (b.type === 'count') num = 4 - Math.floor(beat) || 1;
   else if (b.type === 'rest') { num = Math.ceil((s.bars - b.bar - beat / 4) * spb * 4); sub = 'rest'; }
   else if (b.type === 'warm') { num = Math.ceil((s.bars - b.bar - beat / 4) * spb * 4); sub = 'warm-up'; }
@@ -463,7 +486,7 @@ function drawShow(dt, t) {
   const html = `${num}<small>${esc(sub)}</small>`;
   if (html !== gig.html) { gig.html = html; $('count').innerHTML = html; }
   $('count').style.transform = still.matches || !working || b.type === 'warm' ? '' : `scale(${1 + 0.09 * Math.max(0, 1 - beat * 3)})`;
-  const sec = Math.floor((Date.now() - gig.began) / 1000);
+  const sec = Math.floor(((gig.paused || Date.now()) - gig.began) / 1000);
   $('clock').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 }
 
@@ -486,26 +509,30 @@ function checkForecast() {
   state.forecast = { made, date, reps: next };
   return reps ? `Your four-week forecast said ${f.reps.toLocaleString()} reps. You did ${reps.toLocaleString()}.` : '';
 }
-function finish() {
-  const s = gig.session, done = Object.keys(s.done);
-  const layers = s.layers.length ? s.layers : ['drums'];
-  for (const id of done) if (gig.feels[id]) state.progress = adapt(byId[id], state.progress, gig.feels[id]);
-    else if (!state.progress[id]) state.progress[id] = target(byId[id], state.progress);
-  const best = done.sort((a, b) => s.done[b] - s.done[a])[0];
-  const used = new Set(state.gigs.map((g) => g.title));
-  const titles = copy.SONGS[best] || ['Untitled Dad Jam'];
-  const title = copy.say(titles.find((x) => !used.has(x)) || any(titles) + any(copy.REMIX), mildNow());
-  const before = room(state.gigs);
-  record = {
-    date: new Date().toISOString(), title, seed: plan.seed, bpm: plan.bpm, layers, moves: done, reps: s.reps,
-    seconds: Math.round((Date.now() - gig.began) / 1000), place: plan.place, knee: plan.knee,
-    minutes: plan.minutes, best: s.best, feels: done.map((id) => gig.feels[id]).filter(Boolean),
+/** The gig as it stands: what gets saved at the end, and after every rep in case the phone closes the app. */
+function recordNow() {
+  const s = gig.session, p = s.plan, done = Object.keys(s.done).sort((a, b) => s.done[b] - s.done[a]);
+  if (!gig.title || gig.titleFor !== done[0]) {
+    const used = new Set(state.gigs.map((g) => g.title)), titles = copy.SONGS[done[0]] || ['Untitled Dad Jam'];
+    gig.titleFor = done[0];
+    gig.title = copy.say(titles.find((x) => !used.has(x)) || any(titles) + any(copy.REMIX), mildNow());
+  }
+  return {
+    date: new Date(gig.began).toISOString(), title: gig.title, seed: p.seed, bpm: p.bpm, layers: s.layers.length ? [...s.layers] : ['drums'], moves: done, reps: s.reps,
+    seconds: Math.round(((gig.paused || Date.now()) - gig.began) / 1000), place: p.place, knee: p.knee,
+    minutes: p.minutes, best: { ...s.best }, feels: done.map((id) => gig.feels[id]).filter(Boolean),
   };
-  const better = proof(state.gigs, record);
-  state.gigs.push(record);
+}
+function finish() {
+  gig.paused = false;
+  const before = room(state.gigs);
+  record = recordNow();
+  const { title, layers } = record, better = proof(state.gigs, record);
+  bank(state, { record, feels: gig.feels });
   const news = checkForecast();
   keep();
   const kept = save(state);
+  if (kept) dropDraft();
   endShow();
   go('encore');
   $('cheers').textContent = line(copy.END);
@@ -528,6 +555,7 @@ function finish() {
   buzz([60, 60, 60, 60, 200]);
   navigator.storage?.persist?.().catch(() => {});
 }
+const shareable = (r) => r.title.replace(/ \(feat\..*\)$/, ''); // names stay on this phone
 $('listen').onclick = async () => { if (await playRecord(record)) $('listen').textContent = 'Stop'; };
 $('home2').onclick = () => { stopDeck(); future = false; go('home'); renderHome(); };
 $('keep').onclick = async (e) => {
@@ -535,8 +563,8 @@ $('keep').onclick = async (e) => {
   b.disabled = true;
   b.textContent = 'Mixing it down...';
   try {
-    const file = new File([await renderWav(record)], `${record.title.replace(/[^\w ]+/g, '')}.wav`, { type: 'audio/wav' });
-    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: record.title });
+    const file = new File([await renderWav(record)], `${shareable(record).replace(/[^\w ]+/g, '')}.wav`, { type: 'audio/wav' });
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: shareable(record) });
     else {
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
       a.click();
@@ -643,6 +671,12 @@ $('erase').onclick = async () => {
   else $('settingsnote').textContent = result === 'signin' ? 'Log in again first, then delete.' : result === 'offline' ? 'No signal, so nothing was deleted.' : 'That didn\'t work, so nothing was deleted. Try again later.';
 };
 
+const cutOff = takeDraft(); // the phone closed the app halfway through a gig
+if (cutOff) {
+  bank(state, cutOff);
+  save(state);
+  $('rescued').textContent = `Your last gig got cut off, so I saved it. All ${cutOff.record.reps} reps count.`;
+}
 renderHome();
 renderAccount();
 account.sync();

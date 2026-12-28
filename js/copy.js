@@ -14,7 +14,7 @@ export const JOINED = {
   horns: 'Horns! We have horns!', choir: 'There is a choir now!', lead: 'Lead synth. Absolute cinema.',
 };
 export const HALFWAY = ['Halfway. Looking [bloody|very] good.', 'Halfway there.', 'Half done. Strong work.'];
-export const SWITCH = 'Switch sides.';
+export const SWITCH = 'Switch sides. Take your time.';
 export const LAST = ['Last one!', 'Last one. Make it [fucking count|count]!', 'Final rep. Sell the ending.'];
 export const SET_DONE = ['Nice.', '[Hell yes|Oh yes].', 'Clean.', 'That was a real one.', '[Holy shit|Holy moly], look at you.', 'Tidy work.'];
 export const REST = [
@@ -24,7 +24,7 @@ export const REST = [
   'Resting is part of the song. Ask any drummer.', 'This is your brain logging off. [Bloody|Really] lovely.',
 ];
 export const KIDS_REST = ['Quick! Everybody wiggle!', 'High fives all round!', 'Who can roar the loudest?', 'Water break! Slurp like an elephant!', '{little} picks the next silly face!', '{big}, how many was that?'];
-export const COOL = 'Sit down. Breathe with the circle.';
+export const COOL = 'Sit on a chair, or lie with your legs long. Breathe with the circle.';
 export const END = ['Thank you, goodnight!', 'You legend. [Go home.|Go home.]', 'That is a wrap!'];
 
 export const SONGS = {

@@ -51,8 +51,8 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 .seg input{position:absolute;opacity:0;inset:0;margin:0}
 .seg label:has(:checked){background:var(--white);color:var(--ink)}
 .seg label:has(:focus-visible){outline:3px solid var(--white)}
-#kneenote:empty{display:none}
-#kneenote{font-weight:600;font-size:16px}
+#kneenote:empty,#rescued:empty{display:none}
+#kneenote,#rescued{font-weight:600;font-size:16px}
 #play{width:100%;font-size:clamp(19px,6vw,24px);padding:17px}
 #login,#login fieldset{display:grid;gap:12px}
 #login label{font-weight:800}
@@ -111,6 +111,11 @@ summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:p
 #count small{display:block;font:800 17px/1.4 Figtree,sans-serif;color:var(--white)}
 .words{text-align:center;min-height:96px}
 #cue{font-size:18px;font-weight:600;margin:8px auto 0;max-width:34ch;text-wrap:balance}
+#watch{font-size:16px;font-weight:700;color:var(--yellow);margin:6px auto 0;max-width:36ch;text-wrap:balance}
+#watch:empty{display:none}
+#turn{grid-row:3;grid-column:1;align-self:end;justify-self:end;position:relative;display:flex;align-items:center;gap:7px;min-height:44px;padding:6px 14px;margin-bottom:4px;border:0;border-radius:99px;background:rgba(23,7,32,.72);color:var(--white);font:700 15px Figtree,sans-serif;cursor:pointer}
+#turn[hidden]{display:none}
+#turn svg{width:18px;height:18px;fill:none;stroke:var(--yellow);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 #feel{display:grid;gap:6px;text-align:center;font-weight:700;width:100%;max-width:460px;justify-self:center}
 #feel .seg{background:var(--plum)}
 #feel .on{background:var(--yellow);color:var(--ink)}

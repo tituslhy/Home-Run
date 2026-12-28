@@ -1,6 +1,6 @@
 // What is already happening before anyone can see it. No DOM: node --test covers all of it.
 import { byId } from './moves.js';
-import { adapt, makePlan, rng, target } from './plan.js';
+import { adapt, allReps, makePlan, rng, target } from './plan.js';
 import { daysSince } from './store.js';
 
 export const START = 20; // room temperature: water never starts at zero
@@ -70,7 +70,7 @@ export function forecast({ prefs, knee = 0, progress = {}, gigs = [], now = new 
       const plan = makePlan({ ...prefs, knee, progress: then, gigs: played, seed: Math.floor(rand() * 1e9) });
       for (const it of plan.items) {
         const r = rand();
-        reps += it.sets * it.reps;
+        reps += allReps(it);
         seen.add(it.id);
         then = adapt(byId[it.id], then, r < easy ? 'easy' : r > 1 - brutal ? 'brutal' : 'good');
       }
@@ -107,4 +107,10 @@ export function cameTrue(f, gigs, now = new Date()) {
   if (now < date) return { due: false, reps: 0 };
   const reps = gigs.filter((g) => Date.parse(g.date) > made && Date.parse(g.date) <= date + 864e5).reduce((t, g) => t + (Number(g.reps) || 0), 0);
   return { due: true, reps: reps >= f.reps ? reps : 0 };
+}
+
+/** Adds a gig to your records, and lets how it felt set the next targets. */
+export function bank(state, { record, feels }) {
+  for (const id of record.moves) if (byId[id]?.reps) state.progress = feels[id] ? adapt(byId[id], state.progress, feels[id]) : { ...state.progress, [id]: state.progress[id] || target(byId[id], state.progress) };
+  state.gigs.push(record);
 }
