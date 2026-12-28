@@ -270,7 +270,7 @@ $('play').onclick = async () => {
   };
   $('paused').hidden = true;
   $('feel').hidden = true;
-  $('band').innerHTML = BAND.slice(0, plan.items.length + 1).map((b) => `<span data-b="${b}">${copy.INSTRUMENT[b]}</span>`).join('');
+  $('band').innerHTML = '<p>Finish a move, add an instrument</p>' + BAND.slice(0, plan.items.length + 1).map((b) => `<span data-b="${b}">${copy.INSTRUMENT[b]}</span>`).join('');
   screenOn();
   await ready;
   if (gig) { gig.next = ctx.currentTime + 0.15; gig.timer = setInterval(schedule, 30); schedule(); }
@@ -299,7 +299,7 @@ function onBar(b) { // a new bar has just become audible
   gig.now = b;
   const cue = (kids && m?.kidsCue) || m?.cue || '';
   $('bar').firstChild.style.width = `${b.progress * 100}%`;
-  for (const el of $('band').children) { el.className = el.dataset.b === b.solo ? 'you' : b.layers.includes(el.dataset.b) ? 'in' : ''; }
+  for (const el of $('band').querySelectorAll('span')) { el.className = el.dataset.b === b.solo ? 'you' : b.layers.includes(el.dataset.b) ? 'joined' : ''; }
 
   if (b.joined) {
     burst(70);

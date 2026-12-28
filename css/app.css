@@ -102,10 +102,14 @@ summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:p
 #bar{flex:1;height:10px;border-radius:9px;background:var(--plum);overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:var(--yellow);border-radius:9px;transition:width .5s}
 #clock{font-weight:800;font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
-#band{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
-#band span{font-size:14px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--plum);color:#c9a9d8}
-#band .in{background:var(--teal);color:var(--ink)}
-#band .you{background:var(--yellow);color:var(--ink)}
+/* Lights, not buttons: hollow is waiting, yellow is you right now, teal has joined. */
+#band{display:flex;gap:2px 16px;justify-content:center;flex-wrap:wrap;cursor:default;user-select:none;-webkit-user-select:none}
+#band p{flex-basis:100%;margin:0;text-align:center;font-size:14px;font-weight:600}
+#band span{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:#c9a9d8}
+#band span::before{content:'';width:9px;height:9px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}
+#band .joined{color:var(--teal)}
+#band .you{color:var(--yellow)}
+#band .joined::before,#band .you::before{background:currentColor}
 #stage{width:calc(100% + 32px);margin-inline:-16px;height:100%;display:block}
 #count{grid-row:3;grid-column:1;align-self:start;margin-top:6px;position:relative;text-align:center;font-size:clamp(92px,28vw,150px);color:var(--yellow);pointer-events:none;line-height:.9;font-variant-numeric:tabular-nums}
 #count small{display:block;font:800 17px/1.4 Figtree,sans-serif;color:var(--white)}
