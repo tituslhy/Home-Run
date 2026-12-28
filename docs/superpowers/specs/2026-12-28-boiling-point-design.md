@@ -29,12 +29,13 @@ This replaces the fame ladder. Heat is worked out from saved gigs, so existing o
 **Honest length.** Spare time becomes a longer warm-up; 25-minute gigs may add a set. Every plan
 must round to the minutes chosen.
 
-**The week.** Today an 8-minute gig never includes quads. Simulated sets per week, gym, good knee:
+**The week.** An 8-minute gig used to skip quads completely. With full-body gigs, simulated sets per
+week (gym, good knee):
 
 | Week | Minutes | Hip | Quad | Push | Pull | Core |
 | --- | --- | --- | --- | --- | --- | --- |
-| 8+8+8+8 | 32 | 12.0 | 0.0 | 6.2 | 5.9 | 9.4 |
-| 15+15 | 30 | 7.9 | 6.1 | 6.1 | 7.2 | 6.0 |
+| 8+8+8+8 | 32 | 4.5 | 4.5 | 8.0 | 8.1 | 8.0 |
+| 15+15 | 30 | 8.0 | 6.0 | 6.0 | 7.2 | 6.0 |
 
 - Every gig is full body: legs, pull, push and core, even at 8 minutes. On 8s the leg job switches
   between hip/hamstring and quad. 15 and 25 do both. An angry knee still swaps leg work.

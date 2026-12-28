@@ -17,7 +17,7 @@ export const REST = 24; // seconds between sets
 const setup = (m) => (m.kit ? 28 : 14); // seconds to get into position, for the estimate
 
 const SHAPES = {
-  8: ['hip', 'pull', 'core'],
+  8: ['leg', 'pull', 'push', 'core'],
   15: ['hip', 'pull', 'quad', 'push', 'core'],
   25: ['hip', 'pull', 'quad', 'push', 'hip', 'core'],
 };
@@ -69,12 +69,13 @@ export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {},
     return m;
   };
 
-  // On a short day, alternate push and pull between gigs.
-  let slots = [...SHAPES[minutes]];
-  if (minutes === 8 && gigs.length % 2) slots[1] = 'push';
+  // Every gig is full body. On a short day the leg job is whichever one the last gig left out.
+  const jobs = [...gigs].reverse().map((g) => (g.moves || []).map((id) => byId[id]?.slot)).find((j) => j.includes('hip') !== j.includes('quad'));
+  const slots = SHAPES[minutes].map((s) => (s === 'leg' ? (jobs?.includes('hip') ? 'quad' : 'hip') : s));
+  const legs = { hip: 'quad', quad: 'hip' };
   const picks = [];
   for (const slot of slots) {
-    for (const s of [slot, 'push', 'pull', 'core', 'hip', 'quad']) { // nothing left for this job? next best
+    for (const s of [slot, legs[slot], 'push', 'pull', 'core', 'hip', 'quad']) { // nothing left for this job? next best
       const m = choose(s);
       if (m) { picks.push(m); break; }
     }
@@ -87,16 +88,16 @@ export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {},
     items: picks.map((m) => ({ id: m.id, sets: 1, ...target(m, progress) })),
   };
   // Add sets round-robin while they still fit in the time you said you had.
-  const most = plan.items.length < 4 ? 6 : 4;
   for (let added = true; added;) {
     added = false;
     for (const it of plan.items) {
-      if (it.sets >= most) continue;
+      if (it.sets >= 6) continue;
       it.sets++;
       if (seconds(plan) > minutes * 60) it.sets--;
       else added = true;
     }
   }
+  plan.warm.seconds += Math.max(0, minutes * 60 - seconds(plan)); // spare time is a longer warm-up
   return plan;
 }
 

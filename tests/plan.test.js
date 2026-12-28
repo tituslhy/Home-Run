@@ -3,17 +3,49 @@ import assert from 'node:assert/strict';
 import { MOVES, byId } from '../js/moves.js';
 import { adapt, available, barSeconds, makePlan, seconds, swapFor, target } from '../js/plan.js';
 import { BAND, Session } from '../js/session.js';
+import { SONGS } from '../js/copy.js';
 
 const every = (fn) => {
   for (const minutes of [8, 15, 25]) for (const place of ['gym', 'home', 'girls']) for (const knee of [0, 1, 2])
     for (let seed = 1; seed <= 25; seed++) fn({ minutes, place, knee, seed });
 };
 
-test('a plan fits in the time you said you had', () => every((o) => {
-  const min = seconds(makePlan(o)) / 60;
-  const asked = o.place === 'girls' ? Math.min(15, o.minutes) : o.minutes;
-  assert.ok(min <= asked && min > asked * 0.7, `${JSON.stringify(o)} takes ${min.toFixed(1)}`);
+const maxed = Object.fromEntries(MOVES.filter((m) => m.reps).map((m) => [m.id, { reps: m.reps[1], kg: m.kg }]));
+test('8 minutes means 8 minutes, even when every move is at its hardest', () => every((o) => {
+  for (const progress of [{}, maxed]) {
+    const min = seconds(makePlan({ ...o, progress })) / 60;
+    const asked = o.place === 'girls' ? Math.min(15, o.minutes) : o.minutes;
+    assert.ok(min <= asked + 1e-6 && Math.round(min) === asked, `${JSON.stringify(o)} takes ${min.toFixed(2)}`);
+  }
 }));
+
+const jobs = (plan) => new Set(plan.items.map((i) => byId[i.id].slot));
+test('every gig is a full-body gig', () => every((o) => {
+  const j = jobs(makePlan(o));
+  for (const slot of ['push', 'pull', 'core']) assert.ok(j.has(slot), `${JSON.stringify(o)} has no ${slot}`);
+  if (o.place !== 'girls' || o.knee < 2) assert.ok(j.has('hip') || j.has('quad'), `${JSON.stringify(o)} skips the legs`);
+}));
+
+test('two short gigs in a row train everything', () => {
+  for (const place of ['gym', 'home']) for (const knee of [0, 1]) for (let seed = 1; seed < 40; seed++) {
+    const a = makePlan({ minutes: 8, place, knee, seed });
+    const b = makePlan({ minutes: 8, place, knee, seed: seed + 99, gigs: [{ moves: a.items.map((i) => i.id) }] });
+    assert.deepEqual([...new Set([...jobs(a), ...jobs(b)])].sort(), ['core', 'hip', 'pull', 'push', 'quad']);
+  }
+});
+
+test('the living room needs no equipment, and the gym only what is there', () => {
+  const home = MOVES.filter((m) => m.at.includes('home') && m.reps);
+  for (const m of home) assert.ok(!m.kg && (!m.kit || m.id === 'boxsquat'), m.id);
+  assert.ok(home.some((m) => m.id === 'pushup'));
+  const gym = MOVES.filter((m) => m.at.includes('gym')).map((m) => m.id);
+  for (const id of ['bike', 'pulldown', 'press', 'legcurl', 'legext', 'hinge', 'dbrow', 'benchpress']) assert.ok(gym.includes(id), id);
+  assert.equal(byId.legext.knee, 0);
+});
+
+test('every exercise can become a song', () => {
+  for (const m of MOVES) if (m.reps) assert.ok(SONGS[m.id]?.length >= 3, m.id);
+});
 
 test('nothing the knee vetoed ever gets in, and nothing repeats', () => every((o) => {
   const ids = makePlan(o).items.map((i) => i.id);
@@ -31,15 +63,15 @@ test('angry knee days never include loaded leg work', () => {
 });
 
 test('getting stronger: reps climb, then weight', () => {
-  const m = byId.row;
+  const m = byId.pulldown;
   let p = {};
   for (let i = 0; i < 3; i++) p = adapt(m, p, 'easy');
-  assert.deepEqual(target(m, p), { reps: 14, kg: 20 });
+  assert.deepEqual(target(m, p), { reps: 14, kg: 25 });
   p = adapt(m, p, 'easy');
-  assert.deepEqual(target(m, p), { reps: 8, kg: 22.5 });
+  assert.deepEqual(target(m, p), { reps: 8, kg: 27.5 });
   p = adapt(m, p, 'brutal');
-  assert.deepEqual(target(m, p), { reps: 8, kg: 20 });
-  assert.deepEqual(adapt(m, p, 'good').row, { reps: 8, kg: 20 });
+  assert.deepEqual(target(m, p), { reps: 8, kg: 25 });
+  assert.deepEqual(adapt(m, p, 'good').pulldown, { reps: 8, kg: 25 });
 });
 
 test('brutal bodyweight moves can drop below the normal range, but not to nothing', () => {
