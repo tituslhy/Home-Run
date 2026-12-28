@@ -124,8 +124,8 @@ function body(p, who, cam, { t, smile, sweat, sleeve }) {
   }
   const face = [];
   for (const s of [-1, 1]) {
-    if (seen(0.9, 0.02, s * 0.42)) face.push({ c: C.ink, r: 1.7, p: [on(0.9, 0.02, s * 0.42)] });
-    if (big && seen(0.9, 0.24, s * 0.42)) face.push({ c: C.ink, w: 1.7, p: [on(0.9, 0.24, s * 0.24), on(0.85, 0.24, s * 0.58)] });
+    if (seen(0.9, 0.02, s * 0.42, 0.12)) face.push({ c: C.ink, r: 1.7, p: [on(0.9, 0.02, s * 0.42)] });
+    if (big && seen(0.9, 0.24, s * 0.42, 0.12)) face.push({ c: C.ink, w: 1.7, p: [on(0.9, 0.24, s * 0.24), on(0.85, 0.24, s * 0.58)] });
     if (seen(0.75, -0.25, s * 0.65)) face.push({ c: 'rgba(255,90,110,.45)', r: 2.2, p: [on(0.75, -0.25, s * 0.65)] });
   }
   if (seen(1, -0.4, 0, 0.02)) face.push({ c: big ? C.white : C.ink, w: 1.7, p: [-0.34, -0.17, 0, 0.17, 0.34].filter((s) => seen(1, -0.4, s, 0)).map((s) => on(0.95, -0.46 + (smile ? 1 : -1) * s * s * 1.1, s)) });
