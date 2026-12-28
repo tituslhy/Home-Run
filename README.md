@@ -30,6 +30,7 @@ After the first visit it works with no signal, which is handy in a basement gym.
 
 - **Three questions:** how long (8, 15 or 25 minutes), where (gym, living room, with the girls), and how the knee is today.
 - **Water heats long before it boils.** You start at 20 degrees and every minute adds half a degree. It never cools down.
+- **Look how far you've come.** The poster rewinds to day one and replays every gig until today.
   At 100 the venue is sold out for good and you move to a bigger one. Tap the temperature to see where four weeks takes you.
 - **Always full body.** Every gig has legs, pull, push and core. The living room is bodyweight only. The gym uses free
   weights, a bike and one machine for pulldowns, shoulders, hamstrings and quads.

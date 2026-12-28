@@ -1,6 +1,6 @@
 // Talks to Supabase. The phone always has its own copy, so nothing in here can stop a gig.
 import { clean, DRAFT } from './store.js';
-import { canUse, fromRow, mergeGigs, mergeProfile, same, toProfile, toRow, waiting } from './sync.js';
+import { canUse, fromRow, gigId, mergeGigs, mergeProfile, same, toProfile, toRow, waiting } from './sync.js';
 
 const URL = 'https://omezwcmiiagkafnuqcjp.supabase.co';
 const PUBLIC_KEY = 'sb_publishable_gKbgLBXcrpSN4zYN-qK2Lw_w-d3u01B'; // meant to be public: the database rules do the guarding
@@ -54,6 +54,8 @@ export class Account {
       if (session?.user.id !== owner) return this.move('signin');
       const rows = await this.#pull();
       const remote = must(await this.client.from('profiles').select('details').maybeSingle())?.details;
+      const here = new Set(rows.map((r) => r.id)), gone = new Set(this.meta.sent.filter((id) => !here.has(id))); // deleted on another device
+      if (gone.size) this.setState({ ...this.getState(), gigs: this.getState().gigs.filter((g) => !gone.has(gigId(g))) });
       const there = [...rows.map((r) => r.id), ...await this.#push(waiting(this.getState().gigs, rows.map((r) => r.id)))];
       const before = structuredClone(toProfile(this.getState())); // a copy: a tap changes the original while we wait
       const merged = mergeProfile(this.meta.base, before, remote);
@@ -63,7 +65,7 @@ export class Account {
       if (this.meta.owner !== owner) return this.move('idle');
       const now = this.getState();
       const theirs = clean({ gigs: rows.flatMap((r) => { try { return [fromRow(r)]; } catch { return []; } }) }).gigs;
-      this.setState(clean({ ...now, ...mergeProfile(before, toProfile(now), merged), names: now.names, gigs: mergeGigs(now.gigs, theirs) }));
+      this.setState(clean({ ...now, forecast: undefined, ...mergeProfile(before, toProfile(now), merged), names: now.names, gigs: mergeGigs(now.gigs, theirs) }));
       this.note({ sent: there, base: merged });
       return this.move('synced');
     } catch (e) { return this.move(isOffline(e) ? 'offline' : 'error'); }
@@ -93,7 +95,37 @@ export class Account {
     return done;
   }
 
-  /** The only two ways records ever leave this phone. */
+  /** Deletes one record from the account first and then from here, so it can't half happen and come back. */
+  async remove(gig) {
+    while (this.running) await this.running;
+    return (this.running = this.#remove(gigId(gig)).finally(() => { this.running = null; }));
+  }
+  async #remove(id) {
+    const { owner } = this.meta;
+    const without = () => {
+      const now = this.getState(), gigs = now.gigs.filter((g) => gigId(g) !== id);
+      return gigs.length ? { ...now, gigs } : { ...now, gigs, progress: {}, forecast: undefined }; // a clean slate
+    };
+    if (owner) {
+      if (!this.client) return 'offline';
+      try {
+        const { session } = must(await this.client.auth.getSession());
+        if (session?.user.id !== owner) return 'signin';
+        must(await this.client.from('gigs').delete().eq('id', id));
+        this.note({ sent: this.meta.sent.filter((x) => x !== id) });
+        const next = without();
+        if (!next.gigs.length) {
+          const details = structuredClone(toProfile(next));
+          must(await this.client.from('profiles').upsert({ user_id: owner, details, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }));
+          this.note({ base: details });
+        }
+      } catch (e) { return why(e); }
+    }
+    this.setState(without());
+    return 'ok';
+  }
+
+  /** The only two ways everything leaves this phone. */
   async signOut() {
     try { await this.client?.auth.signOut({ scope: 'local' }); } catch { /* no signal: forget the login here anyway */ }
     this.#forget();

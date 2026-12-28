@@ -12,8 +12,9 @@ const minutesOf = (g) => Math.max(0, Math.min(Number(g.minutes) || 25, (Number(g
 export const heatOf = (g) => minutesOf(g) * PER_MINUTE;
 
 /** Which room you are playing, and how hot it is. It only ever goes up. */
-export function room(gigs) {
-  const heat = gigs.reduce((t, g) => t + heatOf(g), 0), span = BOIL - START;
+export const room = (gigs) => roomAt(gigs.reduce((t, g) => t + heatOf(g), 0));
+export function roomAt(heat) {
+  const span = BOIL - START;
   const venue = Math.min(VENUES.length - 1, Math.floor(heat / span + 1e-9));
   return { venue, name: VENUES[venue], degrees: Math.min(BOIL, START + heat - venue * span), soldOut: VENUES.slice(0, venue) };
 }
@@ -28,7 +29,7 @@ export function suggest({ gigs, knee = 0, place = 'gym', now = new Date() }) {
   if (knee === 2) return pick(8, 'Short and kind today. It still adds heat.');
   if (!gigs.length) return pick(8, 'Eight minutes is a proper first gig.');
   if (left <= 1) return pick(8, 'Full week done. Anything now is an encore.');
-  if (ago.includes(0)) return pick(8, 'Already played today. A short encore is plenty.');
+  if (gigs.reduce((t, g, i) => t + (ago[i] === 0 ? minutesOf(g) : 0), 0) >= 5) return pick(8, 'Already played today. A short encore is plenty.');
   const each = left / Math.ceil((7 - since) / 2); // every other day is realistic
   const minutes = each <= 8 ? 8 : each <= 15 || place === 'girls' ? 15 : 25;
   return pick(minutes, week.length >= 2 ? `Good week already. ${minutes} makes it a great one.`
@@ -42,6 +43,28 @@ export const holdSeconds = (bars, bpm) => Math.round((bars * 240) / bpm / 5) * 5
 const better = (a, b) => b.kg > a.kg || (b.kg === a.kg && b.reps > a.reps);
 const growth = (a, b) => (b.kg > a.kg ? 1 + b.kg / a.kg : b.reps / a.reps);
 const biggest = (list) => list.filter((x) => better(x.from, x.to)).sort((x, y) => growth(y.from, y.to) - growth(x.from, x.to))[0] || null;
+
+const measure = (id, g) => { // holds in seconds, because a bar is longer in a slow song
+  const b = g.best?.[id];
+  if (!Number.isFinite(b?.reps)) return null;
+  return { reps: byId[id].hold ? holdSeconds(b.reps, g.bpm) : b.reps, kg: b.kg ?? 0 };
+};
+/** Everything since day one, for the rewind. It lists only what went up. */
+export function journey(gigs) {
+  const list = [...gigs].sort((a, b) => Date.parse(a.date) - Date.parse(b.date)), heats = [0];
+  for (const g of list) heats.push(heats.at(-1) + heatOf(g));
+  const climbs = Object.keys(byId).flatMap((id) => {
+    const done = list.map((g) => measure(id, g)).filter(Boolean);
+    const from = done[0], to = done.reduce((top, x) => (better(top, x) ? x : top), from);
+    return from && better(from, to) ? [{ id, from, to }] : [];
+  }).sort((a, b) => growth(b.from, b.to) - growth(a.from, a.to)).slice(0, 3);
+  return { gigs: list.length, dates: list.map((g) => g.date), heats, since: list.slice(1).reduce((t, g) => t + (Number(g.reps) || 0), 0), climbs };
+}
+/** The heat part of the way through that story: 0 is day one, 1 is today. */
+export function heatAt({ gigs, heats }, k) {
+  const x = Math.min(1, Math.max(0, k)) * gigs, i = Math.min(gigs, Math.floor(x));
+  return heats[i] + (x - i) * ((heats[i + 1] ?? heats[i]) - heats[i]);
+}
 
 const BODY = [
   'Stronger before it shows. Your nerves learn first.',

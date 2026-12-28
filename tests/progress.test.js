@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { byId } from '../js/moves.js';
 import { adapt, makePlan, rng, target } from '../js/plan.js';
-import { bank, cameTrue, forecast, heatOf, proof, room, suggest } from '../js/progress.js';
+import { bank, cameTrue, forecast, heatOf, proof, room, suggest, heatAt, journey, roomAt } from '../js/progress.js';
 import { DRAFT, saveDraft, takeDraft } from '../js/store.js';
 import { Session } from '../js/session.js';
 
@@ -166,4 +166,28 @@ test('a draft survives a crash, comes back once, and rubbish is ignored', () => 
   assert.deepEqual(takeDraft(storage), draft);
   assert.equal(takeDraft(storage), null);
   for (const bad of ['{', 'null', '{}', '{"record":{"reps":0}}', '{"record":{"reps":5,"moves":"x"}}']) { box[DRAFT] = bad; assert.equal(takeDraft(storage), null, bad); }
+});
+
+test('how far you have come: from day one, and only what went up', () => {
+  const j = journey([
+    gig(day(2), 8, { reps: 50, bpm: 120, best: { bridge: { reps: 14, kg: 0 }, plank: { reps: 10, kg: 0 }, clam: { reps: 6, kg: 0 } } }),
+    gig(day(0), 8, { reps: 40, bpm: 96, best: { bridge: { reps: 8, kg: 0 }, plank: { reps: 8, kg: 0 }, clam: { reps: 12, kg: 0 } } }),
+  ]);
+  assert.equal(j.gigs, 2);
+  assert.equal(j.dates[0], day(0).toISOString()); // sorted, whatever order they arrive in
+  assert.deepEqual(j.heats, [0, 4, 8]);
+  assert.equal(j.since, 50);
+  assert.deepEqual(j.climbs, [{ id: 'bridge', from: { reps: 8, kg: 0 }, to: { reps: 14, kg: 0 } }]); // 10 fast bars of plank are no longer than 8 slow ones
+  assert.deepEqual(journey([]), { gigs: 0, dates: [], heats: [0], since: 0, climbs: [] });
+  assert.equal(journey([gig(MON, 8, { best: { clam: 12 } })]).climbs.length, 0);
+});
+test('the rewind passes through every gig and ends exactly at today', () => {
+  const j = journey([gig(day(0), 8), gig(day(1), 15)]);
+  assert.deepEqual([heatAt(j, 0), heatAt(j, 0.25), heatAt(j, 0.5), heatAt(j, 1)], [0, 2, 4, 11.5]);
+  assert.deepEqual(roomAt(heatAt(j, 1)), room([gig(day(0), 8), gig(day(1), 15)]));
+});
+test('two minutes of trying it out does not count as having played today', () => {
+  const s = (sec) => suggest({ gigs: [gig(day(3, 7), 8, { seconds: sec })], now: day(3, 20) }).why;
+  assert.doesNotMatch(s(110), /Already played/);
+  assert.match(s(300), /Already played/);
 });

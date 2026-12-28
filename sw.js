@@ -1,6 +1,6 @@
 // Offline support: the gym is in a basement.
 // Bump VERSION whenever a file changes, and phones pick up the new app on the next launch.
-const VERSION = 'dad-band-9';
+const VERSION = 'dad-band-10';
 const FILES = [
   './', 'manifest.webmanifest', 'css/app.css',
   'js/main.js', 'js/moves.js', 'js/plan.js', 'js/progress.js', 'js/session.js', 'js/music.js', 'js/draw.js', 'js/figure.js', 'js/poses.js', 'js/coach.js', 'js/cover.js', 'js/copy.js', 'js/store.js', 'js/sync.js', 'js/account.js',

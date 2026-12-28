@@ -19,12 +19,12 @@
   <section class="poster">
     <canvas id="poster" role="img" aria-label="A strong dad in a headband lifting a guitar to the sky, with his two girls cheering"></canvas>
     <h1>Dad Band</h1>
-    <button id="heat" aria-expanded="false">
+    <div id="heat">
       <span class="now"><b id="deg"></b><span id="venue"></span></span>
       <span id="mood" aria-live="polite"></span>
       <span class="gauge"><i id="gauge"></i></span>
-      <span id="peek"></span>
-    </button>
+      <span class="looks"><button id="back" aria-pressed="false"></button><button id="peek" aria-pressed="false"></button></span>
+    </div>
   </section>
   <section class="book">
     <form id="login" hidden>
@@ -64,6 +64,7 @@
   <div class="top"><h2 id="shelf-title">Your records</h2><button class="icon" data-close autofocus aria-label="Close">&times;</button></div>
   <div class="in">
     <p id="shelfnote"></p>
+    <p id="shelfmsg" role="status"></p>
     <div id="records"></div>
     <div id="stats"></div>
   </div>

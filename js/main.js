@@ -1,6 +1,6 @@
 import { byId } from './moves.js';
 import { makePlan, swapFor } from './plan.js';
-import { bank, cameTrue, forecast, holdSeconds, proof, room, suggest } from './progress.js';
+import { bank, cameTrue, forecast, heatAt, holdSeconds, journey, proof, room, roomAt, suggest } from './progress.js';
 import { BAND, Clock, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
@@ -11,7 +11,7 @@ import { cover } from './cover.js';
 import * as copy from './copy.js';
 import { clean, dropDraft, load, save, saveDraft, takeDraft } from './store.js';
 import { Account, connect } from './account.js';
-import { mergeGigs, same } from './sync.js';
+import { gigId, mergeGigs, same } from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -122,8 +122,7 @@ function renderPicks() {
   const tip = suggest({ gigs: state.gigs, knee, place: state.prefs.place });
   $('why').textContent = tip.why;
   for (const [key, options] of Object.entries(PICKS)) {
-    const offered = options.filter(([v]) => !(key === 'minutes' && v === 25 && state.prefs.place === 'girls'));
-    $(key).innerHTML = offered.map(([v, text]) => `<label><input type="radio" name="${key}" id="${key}-${v}" value="${v}" ${String(now[key]) === String(v) ? 'checked' : ''}><span>${text}${key === 'minutes' && v === tip.minutes ? '<small class="tag">good pick</small>' : ''}</span></label>`).join('');
+    $(key).innerHTML = options.map(([v, text]) => `<label><input type="radio" name="${key}" id="${key}-${v}" value="${v}" ${String(now[key]) === String(v) ? 'checked' : ''}><span>${text}${key === 'minutes' && v === tip.minutes ? '<small class="tag">good pick</small>' : ''}</span></label>`).join('');
   }
   $('kneenote').textContent = KNEE_NOTE[knee];
 }
@@ -142,32 +141,71 @@ function drawThumbs(t) {
   }
 }
 const climb = (m, { from, to }) => (to.kg > from.kg ? `${from.kg} \u2192 ${to.kg} kg` : m.hold ? `${feat(m, { reps: from.reps }, 94)} \u2192 ${feat(m, { reps: to.reps }, 94)}` : `${from.reps} \u2192 ${to.reps} reps`);
-let future = false; // is the poster showing four weeks from now?
-function renderHeat() {
-  const now = room(state.gigs), f = future && forecast({ prefs: state.prefs, knee, progress: state.progress, gigs: state.gigs, seed: state.gigs.length + 1 });
-  const r = f ? f.room : now, m = f?.best && byId[f.best.id];
+let view = 'now'; // what the poster shows: today, four weeks from now, or the whole way here
+let story = null; // the rewind, while it is running
+const lines = (list) => { $('mood').innerHTML = list.filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join(''); };
+const dayOf = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+function showRoom(r, note = '') {
   aim = warmth(r);
   $('deg').textContent = `${shown(r.degrees)}\u00b0`;
-  $('venue').textContent = r.name;
+  $('venue').textContent = r.name + note;
   $('gauge').style.width = span(r);
-  $('mood').innerHTML = (f ? [
-    `${new Date(f.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}, at ${f.perWeek} gigs a week: about ${(Math.round(f.reps / 50) * 50).toLocaleString()} reps.`,
-    m && `On track for: ${label(m)}, ${climb(m, f.best)}.`,
-    f.body,
-  ].filter(Boolean) : [copy.say(copy.mood(r))]).map((x) => `<span>${esc(x)}</span>`).join('');
-  $('peek').textContent = f ? 'Back to today' : 'See four weeks from now';
-  $('heat').setAttribute('aria-expanded', !!f);
-  $('home').classList.toggle('later', !!f);
+}
+function renderHeat() {
+  if (view === 'past' && !state.gigs.length) view = 'now';
+  if (view !== 'past') story = null;
+  $('back').hidden = !state.gigs.length;
+  $('back').textContent = view === 'past' ? 'Back to today' : 'How far you\'ve come';
+  $('peek').textContent = view === 'future' ? 'Back to today' : 'Four weeks from now';
+  $('back').setAttribute('aria-pressed', view === 'past');
+  $('peek').setAttribute('aria-pressed', view === 'future');
+  $('home').classList.toggle('later', view !== 'now');
+  $('home').classList.toggle('rewind', !!story);
+  if (story) return; // the rewind is busy telling it
+  if (view === 'past') renderPast();
+  else if (view === 'future') {
+    const f = forecast({ prefs: state.prefs, knee, progress: state.progress, gigs: state.gigs, seed: state.gigs.length + 1 }), m = f.best && byId[f.best.id];
+    showRoom(f.room);
+    lines([`${dayOf(f.date)}, at ${f.perWeek} gigs a week: about ${(Math.round(f.reps / 50) * 50).toLocaleString()} reps.`, m && `On track for: ${label(m)}, ${climb(m, f.best)}.`, f.body]);
+  } else {
+    const r = room(state.gigs);
+    showRoom(r);
+    lines([copy.say(copy.mood(r))]);
+  }
   if (still.matches) drawPoster(0);
 }
-$('heat').onclick = () => { future = !future; renderHeat(); };
+function renderPast() {
+  const j = journey(state.gigs), now = room(state.gigs), sold = now.soldOut.length;
+  showRoom(now, ', today');
+  if (j.gigs === 1) { lines([`This is your day one: ${dayOf(j.dates[0])}.`, 'Play one more gig and you can watch it grow.']); return; }
+  lines([`${j.gigs} gigs and ${j.since.toLocaleString()} more reps since ${dayOf(j.dates[0])}.`,
+    sold && `${now.soldOut.join(', ')}: sold out for good.`,
+    ...j.climbs.slice(0, sold ? 1 : 2).map(({ id, from, to }) => { const m = byId[id]; return `${label(m)}: ${to.kg > from.kg ? `${from.kg} \u2192 ${to.kg} kg` : `${from.reps} \u2192 ${to.reps} ${m.hold ? 'seconds' : 'reps'}`}.`; })]);
+}
+/** Back to a cold, empty room, then through every gig until today. */
+function rewind() {
+  const j = journey(state.gigs);
+  view = 'past';
+  story = j.gigs > 1 && !still.matches ? { j, hold: 1.5, run: Math.min(7, 2 + j.gigs * 0.4) } : null;
+  if (story) lines([`Day one was ${dayOf(j.dates[0])}. Watch the room.`]);
+  renderHeat();
+}
+function tellStory(t) {
+  if (!story) return;
+  story.from ??= t;
+  const { j, hold, run } = story, k = (t - story.from - hold) / run;
+  if (k >= 1) { story = null; renderHeat(); return; }
+  showRoom(roomAt(heatAt(j, k)), `, ${k <= 0 ? 'before day one' : dayOf(j.dates[Math.min(j.gigs - 1, Math.floor(k * j.gigs))])}`);
+}
+$('back').onclick = () => { if (view === 'past') { view = 'now'; renderHeat(); } else rewind(); };
+$('peek').onclick = () => { view = view === 'future' ? 'now' : 'future'; renderHeat(); };
 
 function renderShelf() {
   const n = state.gigs.length, { soldOut, name } = room(state.gigs);
   $('shelfbtn').textContent = n ? `Records (${n})` : 'Records';
   $('shelfnote').textContent = !n ? 'Empty, for now. Every workout you finish becomes a record here.'
     : soldOut.length ? `Sold out for good: ${soldOut.join(', ')}. Now playing: ${name}.` : `Now playing: ${name}. It never cools down between gigs.`;
-  $('records').innerHTML = [...state.gigs].reverse().map((r) => `<button data-play="${r.seed}" aria-label="Play ${esc(r.title)}">${cover(r.seed)}<b>${esc(r.title)}</b><small>${esc(new Date(r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}, ${Number(r.reps) || 0} reps</small></button>`).join('');
+  $('records').innerHTML = [...state.gigs].reverse().map((r) => `<div><button data-play="${r.seed}" aria-label="Play ${esc(r.title)}">${cover(r.seed)}<b>${esc(r.title)}</b><small>${esc(new Date(r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}, ${Number(r.reps) || 0} reps</small></button><button data-drop="${gigId(r)}" aria-label="Delete ${esc(r.title)}">Delete</button></div>`).join('');
   const sum = (k) => state.gigs.reduce((t, r) => t + (Number(r[k]) || 0), 0);
   $('stats').innerHTML = n ? [[n, n === 1 ? 'gig' : 'gigs'], [sum('reps').toLocaleString(), 'reps'], [Math.round(sum('seconds') / 60).toLocaleString(), 'min on stage']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') : '';
 }
@@ -185,7 +223,6 @@ $('picks').addEventListener('submit', (e) => e.preventDefault());
 $('picks').addEventListener('change', ({ target: { name, value } }) => {
   if (name === 'knee') knee = +value;
   else state.prefs[name] = name === 'minutes' ? +value : value;
-  if (state.prefs.place === 'girls' && state.prefs.minutes > 15) state.prefs.minutes = 15;
   keep(); newPlan(); renderPicks(); renderList(); renderHeat();
   $(`${name}-${value}`)?.focus();
 });
@@ -214,7 +251,7 @@ $('restore').onclick = () => {
 };
 
 // -- panels: one thing at a time ---
-for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => { $(b.dataset.open).showModal(); $(b.dataset.open).scrollTop = 0; drawThumbs(0); };
+for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => { $('shelfmsg').textContent = ''; $(b.dataset.open).showModal(); $(b.dataset.open).scrollTop = 0; drawThumbs(0); };
 for (const d of document.querySelectorAll('dialog')) d.onclick = (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); };
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => { if (d.id === 'shelf') stopDeck(); catchUp(); });
 
@@ -245,7 +282,24 @@ async function playRecord(r) {
   deck = { seed: r.seed, band: b, timer };
   return true;
 }
+const DROP = {
+  ok: 'Deleted, along with the heat it added.',
+  offline: 'No signal, so nothing was deleted. Try again when you\'re back online.',
+  signin: 'Log in again first, in Backstage. Nothing was deleted.',
+};
+async function dropRecord(r) {
+  const last = state.gigs.length === 1;
+  if (!confirm(`Delete "${r.title}" for good? It goes from your account and your other devices too.${last ? ' It\'s your only record, so your exercise targets start fresh as well.' : ''} This cannot be undone.`)) return;
+  if (deck?.seed === r.seed) stopDeck();
+  $('shelfmsg').textContent = 'Deleting...';
+  const result = await account.remove(r);
+  $('shelfmsg').textContent = DROP[result] ?? 'That didn\'t work, so nothing was deleted. Try again in a minute.';
+  if (result === 'ok') { view = 'now'; keep(); renderHome(); }
+  $('shelf').querySelector('[data-close]').focus();
+}
 $('records').onclick = async (e) => {
+  const drop = e.target.closest('[data-drop]'), gone = drop && state.gigs.find((x) => gigId(x) === drop.dataset.drop);
+  if (gone) { dropRecord(gone); return; }
   const el = e.target.closest('[data-play]');
   const r = el && state.gigs.find((x) => x.seed === +el.dataset.play);
   if (r && await playRecord(r)) el.classList.add('on');
@@ -556,7 +610,7 @@ function finish() {
 }
 const shareable = (r) => r.title.replace(/ \(feat\..*\)$/, ''); // names stay on this phone
 $('listen').onclick = async () => { if (await playRecord(record)) $('listen').textContent = 'Stop'; };
-$('home2').onclick = () => { stopDeck(); future = false; go('home'); renderHome(); };
+$('home2').onclick = () => { stopDeck(); view = 'now'; go('home'); renderHome(); };
 $('keep').onclick = async (e) => {
   const b = e.target;
   b.disabled = true;
@@ -582,6 +636,7 @@ function frame(ms) {
   lastT = t;
   if (!$('home').hidden) {
     const q = still.matches ? 0 : t;
+    tellStory(t);
     if (scrollY < $('poster').clientHeight) drawPoster(q);
     if (!still.matches) drawThumbs(t);
   } else if (!$('show').hidden && gig) {

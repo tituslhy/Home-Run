@@ -51,7 +51,7 @@ const jobs = {
   gym: () => phone('gym', async (page, snap, cx) => {
     await pick(page, 'minutes-8');
     await snap('home');
-    await page.click('#heat'); assert.match(await text(page, 'mood'), /gigs a week/); await snap('later'); await page.click('#heat');
+    await page.click('#peek'); assert.match(await text(page, 'mood'), /gigs a week/); await snap('later'); await page.click('#peek');
     await open(page, 'setlist');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     assert.equal(await page.locator('#list li').count(), 4);
@@ -64,7 +64,7 @@ const jobs = {
     await page.click('#listen');
     await until(page, () => document.getElementById('listen').textContent === 'Stop');
     await page.click('#home2');
-    assert.equal(await page.locator('#records button').count(), 1);
+    assert.equal(await page.locator('#records [data-play]').count(), 1);
     assert.equal(await text(page, 'venue'), 'Garage');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')));
     assert.ok(saved.gigs[0].reps > 0 && saved.gigs[0].layers.length === 5 && saved.gigs[0].minutes === 8 && Object.keys(saved.gigs[0].best).length, JSON.stringify(saved.gigs));
@@ -73,7 +73,7 @@ const jobs = {
     await cx.setOffline(true);
     await page.reload();
     await open(page, 'shelf');
-    await page.waitForSelector('#records button');
+    await page.waitForSelector('#records [data-play]');
     assert.ok((await text(page, 'records')).includes(song));
     assert.ok(await page.evaluate(() => document.fonts.load('20px Bowlby').then((f) => f.length)));
     await snap('full-offline');
@@ -97,7 +97,7 @@ const jobs = {
     assert.equal(await text(page, 'count'), before);
     await page.click('#leave');
     await page.waitForSelector('#home:not([hidden])'); // no reps, no record, no guilt
-    assert.equal(await page.locator('#records button').count(), 0);
+    assert.equal(await page.locator('#records [data-play]').count(), 0);
   }),
   girls: () => phone('girls', async (page, snap) => {
     await pick(page, 'place-girls'); await pick(page, 'knee-2');

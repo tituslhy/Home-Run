@@ -41,8 +41,9 @@ export const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorte
 /** Piece by piece: what changed here since the last sync stays, and everything else follows the account. */
 export function mergeProfile(base, local, remote) {
   if (!remote) return local;
-  const pick = (b, l, r) => (l === undefined || (r !== undefined && (!base || same(l, b))) ? r : l);
-  const each = (b = {}, l = {}, r = {}) => Object.fromEntries([...new Set([...Object.keys(r), ...Object.keys(l)])].map((k) => [k, pick(b[k], l[k], r[k])]));
+  const pick = (b, l, r) => (r === undefined && b !== undefined && same(l, b) ? undefined // removed on another device
+    : l === undefined || (r !== undefined && (!base || same(l, b))) ? r : l);
+  const each = (b = {}, l = {}, r = {}) => Object.fromEntries([...new Set([...Object.keys(r), ...Object.keys(l)])].map((k) => [k, pick(b[k], l[k], r[k])]).filter(([, v]) => v !== undefined));
   const { progress, prefs, ...rest } = local;
   const { progress: rp, prefs: rf, ...rr } = remote;
   const { progress: bp, prefs: bf, ...br } = base ?? {};

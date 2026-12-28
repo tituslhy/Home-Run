@@ -21,6 +21,7 @@ function cloud() {
   c.auth.signOut = async (a) => { c.calls.push(['out', a]); c.user = null; return { error: null }; };
   c.rpc = async (name) => { c.calls.push(['rpc', name]); return { error: c.down ? net : null }; };
   c.from = (table) => ({
+    delete: () => ({ eq: async (_, id) => { c.calls.push(['delete', id]); if (c.down) return { error: net }; mine().delete(id); return { error: null }; } }),
     select: () => {
       const q = { order: () => q, range: async (a, b) => { await c.during?.(); return c.down ? { data: null, error: net } : { data: [...mine().values()].sort((x, y) => (x.played_at < y.played_at ? -1 : 1)).slice(a, b + 1), error: null }; },
         maybeSingle: async () => (c.down ? { data: null, error: net } : { data: c.profiles[c.user] ? shuffled(c.profiles[c.user]) : null, error: null }) };
@@ -168,4 +169,39 @@ test('an interrupted gig does not outlive a sign-out', async () => {
   p.storage.setItem(DRAFT, '{}');
   await p.account.signOut();
   assert.equal(p.storage.getItem(DRAFT), null);
+});
+
+test('a deleted record goes from the account and from every other device, and stays gone', async () => {
+  const c = cloud(), one = phone(c, { gigs: [gig(1), gig(2)] }), two = phone(c);
+  await one.login(); await two.login();
+  assert.equal(await one.account.remove(one.state.gigs[0]), 'ok');
+  assert.deepEqual(one.state.gigs.map((g) => g.seed), [2]);
+  await two.account.sync(); await one.account.sync();
+  for (const p of [one, two]) assert.deepEqual(p.state.gigs.map((g) => g.seed), [2]);
+  assert.equal(c.gigs.a.size, 1);
+});
+test('no signal or an expired login: nothing is deleted anywhere', async () => {
+  const c = cloud(), p = phone(c, { gigs: [gig(1)] }); await p.login();
+  c.down = true;
+  assert.equal(await p.account.remove(p.state.gigs[0]), 'offline');
+  c.down = false; c.user = null;
+  assert.equal(await p.account.remove(p.state.gigs[0]), 'signin');
+  assert.equal(p.state.gigs.length, 1);
+  assert.equal(c.gigs.a.size, 1);
+});
+test('deleting during a sync waits for it, so the record cannot come back', async () => {
+  const c = cloud(), p = phone(c, { gigs: [gig(1), gig(2)] }); await p.login();
+  const syncing = p.account.sync();
+  assert.equal(await p.account.remove(p.state.gigs[0]), 'ok');
+  await syncing; await p.account.sync();
+  assert.deepEqual(p.state.gigs.map((g) => g.seed), [2]);
+  assert.equal(c.gigs.a.size, 1);
+});
+test('deleting the only record also resets the targets, on every device', async () => {
+  const start = { gigs: [gig(1)], progress: { clam: { reps: 14, kg: 0 } }, forecast: { made: 'x', date: 'y', reps: 5 }, mild: true };
+  const c = cloud(), one = phone(c, start), two = phone(c); await one.login(); await two.login();
+  assert.equal(two.state.progress.clam.reps, 14);
+  await one.account.remove(one.state.gigs[0]);
+  await two.account.sync(); await one.account.sync();
+  for (const p of [one, two]) { assert.deepEqual(p.state.progress, {}); assert.equal(p.state.forecast, undefined); assert.equal(p.state.mild, true); }
 });
