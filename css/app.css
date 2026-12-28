@@ -57,7 +57,6 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 #login,#login fieldset{display:grid;gap:12px}
 #login label{font-weight:800}
 #login input{width:100%;background:var(--white);color:var(--ink);border:0;border-radius:12px;padding:13px 14px;font-size:18px}
-#code{letter-spacing:.2em;font-variant-numeric:tabular-nums}
 #login .big{width:100%}
 #loginnote:empty{display:none}
 #loginnote{color:var(--yellow);font-weight:700}

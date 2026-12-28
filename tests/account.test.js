@@ -12,8 +12,11 @@ function cloud() {
   const c = { gigs: {}, profiles: {}, user: null, down: false, during: null, calls: [], auth: {}, bad: null, sendError: null };
   const net = { message: 'Failed to fetch' };
   const mine = () => (c.gigs[c.user] ??= new Map());
-  c.auth.signInWithOtp = async (a) => { c.calls.push(['send', a]); return { error: c.sendError }; };
-  c.auth.verifyOtp = async ({ email, token }) => (token === '123456' ? (c.user = email, { data: { session: {}, user: { id: email } }, error: null }) : { data: {}, error: { code: 'otp_expired' } });
+  c.auth.signInWithPassword = async ({ email, password }) => {
+    c.calls.push(['login', email]);
+    if (c.sendError) return { data: {}, error: c.sendError };
+    return password === 'right' ? (c.user = email, { data: { session: {}, user: { id: email } }, error: null }) : { data: {}, error: { code: 'invalid_credentials' } };
+  };
   c.auth.getSession = async () => ({ data: { session: c.user && { user: { id: c.user } } }, error: null });
   c.auth.signOut = async (a) => { c.calls.push(['out', a]); c.user = null; return { error: null }; };
   c.rpc = async (name) => { c.calls.push(['rpc', name]); return { error: c.down ? net : null }; };
@@ -39,7 +42,7 @@ function phone(client, start = {}) {
   const storage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = v; }, removeItem: (k) => { delete box[k]; } };
   const p = { state: clean(start), storage };
   p.account = new Account({ client, storage, getState: () => p.state, setState: (s) => { p.state = s; } });
-  p.login = async (who = 'a') => { const r = await p.account.enterCode(who, '123456'); await p.account.sync(); return r; };
+  p.login = async (who = 'a') => { const r = await p.account.signIn(who, 'right'); await p.account.sync(); return r; };
   return p;
 }
 
@@ -88,7 +91,7 @@ test('an expired login pauses syncing and wipes nothing', async () => {
 });
 test('someone else cannot log in over your records', async () => {
   const c = cloud(), p = phone(c, { gigs: [gig(1)] }); await p.login('a');
-  assert.equal(await p.account.enterCode('b', '123456'), 'other');
+  assert.equal(await p.account.signIn('b', 'right'), 'other');
   await p.account.sync();
   assert.equal(c.gigs.b, undefined);
   assert.equal(p.state.gigs.length, 1);
@@ -123,16 +126,17 @@ test('one bad gig does not block the others', async () => {
   assert.equal(c.gigs.a.size, 2);
   assert.equal(p.account.status().waiting, 1);
 });
-test('the code page never says who has an account, but does explain real problems', async () => {
-  const c = cloud(), p = phone(c), say = async (error) => { c.sendError = error; p.account.note({ asked: '' }); return p.account.sendCode(' A@b.test '); };
-  assert.equal(await say(null), 'sent');
-  assert.equal(await say({ code: 'otp_disabled' }), 'sent');
-  assert.equal(await say({ code: 'over_email_send_rate_limit' }), 'wait');
-  assert.equal(p.account.status().asked, 'a@b.test'); // the last code may still work, so keep the box for it
-  assert.equal(await say({ code: 'email_address_not_authorized' }), 'unauthorised');
+test('logging in explains what went wrong, and never keeps the password', async () => {
+  const c = cloud(), p = phone(c), say = async (error) => { c.sendError = error; return p.account.signIn('a', 'right'); };
+  assert.equal(await p.account.signIn('a', 'nope'), 'wrong');
+  assert.equal(await say({ code: 'over_request_rate_limit' }), 'wait');
+  assert.equal(await say({ code: 'email_not_confirmed' }), 'unconfirmed');
   assert.equal(await say({ name: 'AuthRetryableFetchError' }), 'offline');
-  assert.deepEqual(c.calls[0][1], { email: 'a@b.test', options: { shouldCreateUser: false } });
-  assert.equal(await p.account.enterCode('a', '999'), 'wrong');
+  assert.equal(p.account.status().owner, null);
+  c.sendError = null;
+  assert.equal(await p.account.signIn(' A ', 'right'), 'ok');
+  assert.equal(c.calls.at(-1)[1], 'a');
+  assert.doesNotMatch(p.storage.getItem('dadband.account.v1'), /right/);
 });
 test('signing out and deleting clear only when they should', async () => {
   const c = cloud(), p = phone(c, { gigs: [gig(1)] }); await p.login();

@@ -4,7 +4,7 @@
 Dad Band will live at a web address that other people can open, so records need an owner. They should
 also survive a lost phone and match on every device.
 
-**Not goals:** passwords, social features, open sign-up, server code of our own.
+**Not goals:** social features, open sign-up, server code of our own.
 **It has failed if** a basement gig is lost or blocked, or anyone can read someone else's records.
 
 ## Approaches
@@ -16,9 +16,10 @@ also survive a lost phone and match on every device.
 ## Design
 **Who.** Invite-only. Public sign-up is off in Supabase. The owner is the first account.
 
-**Login page.** Same poster, one email box, one button. An emailed code comes next, typed into the app.
-A code, not a link, because a link can open outside the installed app. Unknown emails get the same
-"check your inbox" message as known ones, so the page never reveals who has an account.
+**Login page.** Same poster, email, password, one button. The password goes straight to Supabase and the
+app never stores it. A wrong email and a wrong password get the same message, so the page never reveals
+who has an account. Emailed codes were the first choice, but Supabase only allows the code email once an
+email service is connected. That comes with step 2, along with "forgot my password".
 
 **In the gym.** Signing in needs signal once. After that the app opens and plays offline. Gigs save on
 the phone first, then upload when there is signal. Waiting gigs are never dropped.

@@ -8,8 +8,7 @@ const KEY = 'dadband.account.v1', SESSION = 'dadband.session', PAGE = 500;
 
 export const connect = (lib = globalThis.supabase) => lib?.createClient(URL, PUBLIC_KEY, { auth: { storageKey: SESSION, detectSessionInUrl: false } });
 
-const HIDDEN = ['otp_disabled', 'signup_disabled', 'user_not_found']; // no such person, which we don't reveal
-const REASON = { over_email_send_rate_limit: 'wait', over_request_rate_limit: 'wait', email_address_not_authorized: 'unauthorised', otp_expired: 'wrong' };
+const REASON = { invalid_credentials: 'wrong', email_not_confirmed: 'unconfirmed', over_request_rate_limit: 'wait' };
 const isOffline = (e) => e?.name === 'AuthRetryableFetchError' || /fetch|network|load failed/i.test(e?.message ?? '');
 const why = (e) => (isOffline(e) ? 'offline' : REASON[e?.code] ?? 'error');
 const must = ({ data, error }) => { if (error) throw error; return data; };
@@ -19,7 +18,7 @@ export class Account {
     Object.assign(this, { client, storage, getState, setState, onChange, phase: 'idle' });
     let saved = {};
     try { saved = JSON.parse(storage.getItem(KEY)) ?? {}; } catch { /* start again */ }
-    this.meta = { owner: null, email: '', sent: [], base: null, asked: '', ...saved };
+    this.meta = { owner: null, email: '', sent: [], base: null, ...saved };
   }
   note(more) {
     Object.assign(this.meta, more);
@@ -27,31 +26,19 @@ export class Account {
   }
   move(phase) { this.phase = phase; this.onChange(); return phase; }
   status() {
-    const { owner, email, asked, sent } = this.meta;
-    return { owner, email, asked, phase: this.phase, waiting: owner ? waiting(this.getState().gigs, sent).length : 0 };
+    const { owner, email, sent } = this.meta;
+    return { owner, email, phase: this.phase, waiting: owner ? waiting(this.getState().gigs, sent).length : 0 };
   }
 
-  async sendCode(raw) {
+  async signIn(raw, password) {
     const email = raw.trim().toLowerCase();
     if (!this.client) return 'offline';
     try {
-      const { error } = await this.client.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
-      if (error && !HIDDEN.includes(error.code)) {
-        if (why(error) === 'wait') this.note({ asked: email }); // the last code may still work, so offer the box for it
-        return why(error);
-      }
-    } catch (e) { return why(e); }
-    this.note({ asked: email }); // phones may reload the app while you are off reading the email
-    return 'sent';
-  }
-  async enterCode(email, code) {
-    if (!this.client) return 'offline';
-    try {
-      const { data, error } = await this.client.auth.verifyOtp({ email, token: code.replace(/\s/g, ''), type: 'email' });
+      const { data, error } = await this.client.auth.signInWithPassword({ email, password });
       if (error) return why(error);
       const id = data.user.id;
       if (!canUse(this.meta.owner, id)) { await this.client.auth.signOut({ scope: 'local' }); return 'other'; }
-      this.note({ owner: id, email, asked: '' });
+      this.note({ owner: id, email });
       return 'ok';
     } catch (e) { return why(e); }
   }
@@ -123,7 +110,7 @@ export class Account {
   }
   #forget() {
     this.storage.removeItem(KEY); this.storage.removeItem(SESSION);
-    this.meta = { owner: null, email: '', sent: [], base: null, asked: '' };
+    this.meta = { owner: null, email: '', sent: [], base: null };
     this.setState(clean(null));
     this.move('idle');
   }

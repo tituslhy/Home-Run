@@ -594,9 +594,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) acco
 let asking = false; // logging in again on a phone that is already yours
 const LOGIN = {
   offline: 'No signal. You need it once to log in, then the app works without.',
-  wait: 'Use the last code you got, or wait a minute and ask again. If it still says this, give it an hour.',
-  unauthorised: 'The app can\'t send email to that address yet.',
-  wrong: 'That code didn\'t work. Check it, or get a new one.',
+  wait: 'Too many tries. Give it a few minutes, then try again.',
+  unconfirmed: 'That email isn\'t confirmed yet. Tick it as confirmed in Supabase, then try again.',
+  wrong: 'That email and password don\'t match. Have another go.',
   other: 'This phone holds someone else\'s records. They need to sign out first, in Backstage.',
   error: 'Something went wrong on our side. Try again in a minute.',
 };
@@ -607,12 +607,9 @@ const SYNC = {
   error: 'Couldn\'t sync just now. Your gigs are safe here and it will try again.',
 };
 function renderAccount() {
-  const { owner, email, asked, phase, waiting } = account.status(), locked = !embedded && (!owner || asking);
+  const { owner, email, phase, waiting } = account.status(), locked = !embedded && (!owner || asking);
   $('home').classList.toggle('locked', locked);
   $('login').hidden = !locked;
-  $('askemail').hidden = $('askemail').disabled = !!asked;
-  $('askcode').hidden = $('askcode').disabled = !asked;
-  $('codesent').textContent = asked ? `If ${asked} is on the guest list, a code is on its way. Check your spam too.` : '';
   $('notnow').hidden = !owner;
   $('account').hidden = embedded;
   $('who').textContent = `Signed in as ${email}`;
@@ -621,18 +618,16 @@ function renderAccount() {
 }
 $('login').onsubmit = async (e) => {
   e.preventDefault();
-  const { asked } = account.status(), buttons = $('login').querySelectorAll('.big');
+  const button = $('login').querySelector('.big');
   $('loginnote').textContent = 'One second...';
-  buttons.forEach((b) => { b.disabled = true; });
-  const result = asked ? await account.enterCode(asked, $('code').value) : await account.sendCode($('email').value);
-  buttons.forEach((b) => { b.disabled = false; });
+  button.disabled = true;
+  const result = await account.signIn($('email').value, $('password').value);
+  button.disabled = false;
   $('loginnote').textContent = LOGIN[result] ?? '';
-  if (result === 'ok') { asking = false; $('code').value = ''; account.sync(); }
+  if (result === 'ok') { asking = false; $('password').value = ''; account.sync(); }
   renderAccount();
-  if (result === 'sent') $('code').focus();
-  if (result === 'ok') $('play').focus();
+  $(result === 'ok' ? 'play' : 'password').focus();
 };
-$('restart').onclick = () => { account.note({ asked: '' }); $('code').value = $('loginnote').textContent = ''; renderAccount(); $('email').focus(); };
 $('notnow').onclick = () => { asking = false; renderAccount(); };
 $('again').onclick = () => { asking = true; $('email').value = account.status().email; $('settings').close(); renderAccount(); };
 $('signout').onclick = async () => {
