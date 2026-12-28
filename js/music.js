@@ -209,9 +209,10 @@ export class Band {
       this.door.frequency.setValueAtTime(Math.max(300, this.door.frequency.value), t);
       this.door.frequency.exponentialRampToValueAtTime(9000, t + len);
       for (let i = 0; i < 4; i++) this.tick(t + i * step * 4, i === 3);
-    } else this.door.frequency.setTargetAtTime(info.muffled ? 380 : 18000, t, info.muffled ? 0.25 : 0.02);
+    } else this.door.frequency.setTargetAtTime(info.muffled ? 1000 : 18000, t, info.muffled ? 0.25 : 0.02);
 
     if (info.type === 'done') return;
+    if (info.type === 'ready' && !info.layers.length) this.chord(song, n).slice(0, 3).forEach((x, i) => this.keys(x + 12, t + i * step * 2, step * 10, 1.2)); // tuning up, so you know the sound is on
     if (info.type === 'cool') {
       const left = 1 - info.bar / info.step.bars;
       const ch = this.chord(song, n);
@@ -250,7 +251,8 @@ export class Band {
       this.osc('sine', f, at, 0.35, this.env(at, 0.35, 0.05, { attack: 0.08, to: this.fx })).frequency.linearRampToValueAtTime(f * 1.5, at + 0.3);
     }
   }
-  duck(on) { this.music.gain.setTargetAtTime(on ? 0.4 : 1, this.ctx.currentTime, 0.08); }
+  /** Make room for the voice: a gentle dip, and a slow way back. */
+  duck(on) { this.music.gain.setTargetAtTime(on ? 0.65 : 1, this.ctx.currentTime, on ? 0.15 : 0.5); }
 }
 
 /** The finished single: the band walks on one by one, then everybody goes for it. */

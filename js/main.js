@@ -29,7 +29,7 @@ let ctx, band, coach;
 function wake() {
   if (!ctx) {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older iPhones */ }
-    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
     band = new Band(ctx);
     coach = new Coach(band);
   }
@@ -280,8 +280,8 @@ $('play').onclick = async () => {
 function schedule() {
   if (!gig || gig.clock.paused || gig.over) return;
   const { bpm } = gig.session.plan, len = 240 / bpm;
-  if (gig.next < ctx.currentTime - len) gig.next = ctx.currentTime + 0.1; // the phone dozed off
-  while (gig && !gig.over && gig.next < ctx.currentTime + 0.18) {
+  if (gig.next < ctx.currentTime + 0.02) gig.next = ctx.currentTime + 0.08; // running late: start the bar late, never chop the front off it
+  while (gig && !gig.over && gig.next < ctx.currentTime + 0.4) {
     const info = gig.session.tick();
     band.bar(info, gig.song, gig.n, gig.next, bpm);
     if (info.type === 'done') { band.cheer(gig.next, 5); gig.over = true; }
@@ -328,18 +328,19 @@ function onBar(b) { // a new bar has just become audible
   if (b.type === 'ready' && fresh) {
     const it = plan2()[s.item];
     if (gig.last && wasType === 'set') coach.say(line(copy.SET_DONE));
-    coach.say(`${s.item < 0 ? 'Warm up' : 'Next'}: ${label(m)}. ${it ? `${m.hold ? '' : `${it.reps} reps${m.sides ? ' each side' : ''}${it.kg ? `, ${it.kg} kilos${m.pair ? ' in each hand' : ''}` : ''}. `}` : ''}${cue}`);
+    coach.say(`${s.item < 0 ? 'Warm up' : 'Next'}: ${label(m)}. ${it ? `${m.hold ? '' : `${it.reps} reps${m.sides ? ' each side' : ''}${it.kg ? `, ${it.kg} kilos${m.pair ? ' in each hand' : ''}` : ''}. `}` : ''}${cue}`, { wait: true });
   }
   if (b.type === 'rest' && fresh) {
     const l = line(kids ? copy.KIDS_REST : copy.REST);
     $('cue').textContent = l;
     coach.say(`${line(copy.SET_DONE)} ${l}`);
   }
-  if (b.type === 'count') coach.say(kids ? 'Ready? Steady?' : 'Here we go.', { urgent: true });
+  if (b.type === 'count') coach.say(kids ? 'Ready? Steady?' : 'Here we go.');
+  if (b.type === 'warm' && fresh && s.id !== gig.session.plan.warm.id) coach.say(`${label(m)}. ${cue}`, { wait: true });
   if (b.type === 'set') {
     gig.last = s.id;
     const left = s.bars - b.bar, half = Math.floor(s.reps / 2);
-    if (b.turning) { if (b.bar === s.reps) coach.say(copy.SWITCH, { urgent: true }); } else if (left === 1) coach.say(line(copy.LAST));
+    if (b.turning) { if (b.bar === s.reps) coach.say(copy.SWITCH, { wait: true }); } else if (left === 1) coach.say(line(copy.LAST));
     else if (NUMBERS[left] && !m.hold) coach.say(`${NUMBERS[left]} more.`);
     else if (!m.sides && b.bar === half && s.reps >= 8) coach.say(line(copy.HALFWAY));
   }
