@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { byId } from '../js/moves.js';
-import { makePlan } from '../js/plan.js';
+import { adapt, makePlan, rng, target } from '../js/plan.js';
 import { cameTrue, forecast, heatOf, proof, room, suggest } from '../js/progress.js';
 import { Session } from '../js/session.js';
 
@@ -111,4 +111,34 @@ test('a forecast speaks up when it came true, waits its turn, and otherwise says
   assert.deepEqual(cameTrue({ ...f, reps: 500 }, two, MON), { due: true, reps: 0 });
   assert.deepEqual(cameTrue(f, [gig(day(-20)), gig(day(30))], day(30)), { due: true, reps: 0 }); // late reps don't count
   for (const bad of [undefined, null, 'x', {}, { ...f, made: 'x' }, { ...f, date: 'x' }, { ...f, made: day(9).toISOString() }]) assert.deepEqual(cameTrue(bad, two, MON), { due: true, reps: 0 });
+});
+
+test('the forecast shows what is likely, not the luckiest run', () => {
+  for (const place of ['gym', 'home']) for (const minutes of [8, 15]) for (const pace of [0, 8]) {
+    const prefs = { minutes, place }, gigs = Array.from({ length: pace }, (_, i) => gig(day(-i)));
+    const f = look({ prefs, gigs });
+    if (!f.best) continue;
+    let hit = 0;
+    for (let s = 1; s <= 200; s++) {
+      const end = target(byId[f.best.id], play4(prefs, gigs, f.perWeek, s * 7919));
+      hit += end.kg > f.best.to.kg || (end.kg === f.best.to.kg && end.reps >= f.best.to.reps);
+    }
+    assert.ok(hit >= 90, `${place} ${minutes} ${pace}: ${f.best.id} ${f.best.from.reps} to ${f.best.to.reps} happens ${hit / 2}% of the time`);
+  }
+});
+function play4(prefs, gigs, perWeek, seed) { // an independent four weeks at the cautious default
+  const r = rng(seed), played = [...gigs];
+  let p = {};
+  for (let i = 0; i < perWeek * 4; i++) {
+    const plan = makePlan({ ...prefs, progress: p, gigs: played, seed: Math.floor(r() * 1e9) });
+    for (const it of plan.items) { const x = r(); p = adapt(byId[it.id], p, x < 0.3 ? 'easy' : x > 0.9 ? 'brutal' : 'good'); }
+    played.push({ moves: plan.items.map((it) => it.id) });
+  }
+  return p;
+}
+
+test('proof for a hold compares seconds, because every song has its own tempo', () => {
+  const at = (bpm, reps) => gig(MON, 8, { bpm, best: { plank: { reps, kg: 0 } } });
+  assert.equal(proof([at(88, 12)], at(100, 13)), null);
+  assert.equal(proof([at(100, 8)], at(88, 12)).id, 'plank');
 });

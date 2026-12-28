@@ -46,12 +46,12 @@ week (gym, good knee):
 - An angry knee or a gig already done today always suggests 8.
 
 **Exercises by place.**
-- Living room: bodyweight only. Push-up, sofa push-up, pike push-up, bridge, clamshell, side leg
+- Living room: bodyweight only, no punches. Push-up, sofa push-up, pike push-up, bridge, clamshell, side leg
   lift, box squat, shallow wall sit, straight leg raise, superman, floor pulldown, wall angel, dead
   bug, plank. The backpack row goes. The easier push-up is hands raised, never kneeling.
 - Gym: free weights (deadlift, one-arm row, bench press, goblet box squat, carry), the bike, and one
   machine for lat pulldown, shoulder press, hamstring curl and quad extension. The cable row goes.
-- Quad extension only on good knee days, and only from 90 to 45 degrees of bend. Squats stay above 45.
+- Quad extension and hamstring curl only on good knee days. Extension stays between 90 and 45 degrees of bend. Squats stay above 45.
   https://pmc.ncbi.nlm.nih.gov/articles/PMC5095937
 
 **Finish.** Shows the heat added and one true "first time / today" line per best improvement.
@@ -87,5 +87,5 @@ is repeatable and never changes saved progress. Then full gigs in a browser on p
 - Muscle growth in beginners: studies first measure it at roughly 3-6 weeks, with mixed results, and
   none found measured shoulders.
   https://www.researchgate.net/publication/50401359_An_examination_of_the_time_course_of_training-induced_skeletal_muscle_hypertrophy
-- Trial forecast (current planner, 200 runs, 30-60% of sets rated easy): four 8s a week for four weeks
-  gives about 1,200-1,400 reps and +64 degrees; 64-91% of moves gain reps or weight.
+- The forecast plays four weeks 101 times and shows a result just under the middle one, never a lucky run.
+  A test replays 200 independent futures to check it comes true about half the time or more.

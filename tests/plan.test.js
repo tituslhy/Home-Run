@@ -38,6 +38,8 @@ test('the living room needs no equipment, and the gym only what is there', () =>
   const home = MOVES.filter((m) => m.at.includes('home') && m.reps);
   for (const m of home) assert.ok(!m.kg && (!m.kit || m.id === 'boxsquat'), m.id);
   assert.ok(home.some((m) => m.id === 'pushup'));
+  assert.ok(!home.some((m) => m.id === 'punch')); // real push work only
+  assert.equal(byId.legcurl.knee, 0); // machines for the legs are for good knee days
   const gym = MOVES.filter((m) => m.at.includes('gym')).map((m) => m.id);
   for (const id of ['bike', 'pulldown', 'press', 'legcurl', 'legext', 'hinge', 'dbrow', 'benchpress']) assert.ok(gym.includes(id), id);
   assert.equal(byId.legext.knee, 0);

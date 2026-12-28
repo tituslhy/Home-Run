@@ -36,6 +36,9 @@ export function suggest({ gigs, knee = 0, place = 'gym', now = new Date() }) {
       : `${minutes} is a good way into this week.`);
 }
 
+/** Holds are counted in bars, and a bar is longer in a slow song. */
+export const holdSeconds = (bars, bpm) => Math.round((bars * 240) / bpm / 5) * 5;
+
 const better = (a, b) => b.kg > a.kg || (b.kg === a.kg && b.reps > a.reps);
 const growth = (a, b) => (b.kg > a.kg ? 1 + b.kg / a.kg : b.reps / a.reps);
 const biggest = (list) => list.filter((x) => better(x.from, x.to)).sort((x, y) => growth(y.from, y.to) - growth(x.from, x.to))[0] || null;
@@ -46,7 +49,11 @@ const BODY = [
   'This is when shirts can start fitting differently.',
 ];
 
-/** Plays the next four weeks with the real planner, at your real pace. Changes nothing. */
+const RUNS = 101;
+const middle = (list, order) => list.sort(order)[Math.floor(list.length * 0.4)];
+
+/** Plays the next four weeks many times over with the real planner, at your real pace, and
+ *  reports a result just under the middle one, so you beat it more often than you miss it. Changes nothing. */
 export function forecast({ prefs, knee = 0, progress = {}, gigs = [], now = new Date(), seed = 1 }) {
   const rand = rng(seed);
   const recent = gigs.filter((g) => { const d = daysSince(g.date, now); return d >= 0 && d < 14; });
@@ -54,25 +61,32 @@ export function forecast({ prefs, knee = 0, progress = {}, gigs = [], now = new 
   const said = gigs.slice(-10).flatMap((g) => (Array.isArray(g.feels) ? g.feels : []));
   const share = (feel, guess) => (said.filter((f) => f === feel).length + guess * 10) / (said.length + 10); // cautious until it knows you
   const easy = share('easy', 0.3), brutal = share('brutal', 0.1);
-  let then = progress, reps = 0;
-  const played = [...gigs], seen = new Set();
-  for (let i = 0; i < perWeek * 4; i++) {
-    const plan = makePlan({ ...prefs, knee, progress: then, gigs: played, seed: Math.floor(rand() * 1e9) });
-    for (const it of plan.items) {
-      const r = rand();
-      reps += it.sets * it.reps;
-      seen.add(it.id);
-      then = adapt(byId[it.id], then, r < easy ? 'easy' : r > 1 - brutal ? 'brutal' : 'good');
+  const seen = new Set();
+  let played;
+  const runs = Array.from({ length: RUNS }, () => {
+    let then = progress, reps = 0;
+    played = [...gigs];
+    for (let i = 0; i < perWeek * 4; i++) {
+      const plan = makePlan({ ...prefs, knee, progress: then, gigs: played, seed: Math.floor(rand() * 1e9) });
+      for (const it of plan.items) {
+        const r = rand();
+        reps += it.sets * it.reps;
+        seen.add(it.id);
+        then = adapt(byId[it.id], then, r < easy ? 'easy' : r > 1 - brutal ? 'brutal' : 'good');
+      }
+      played.push({ moves: plan.items.map((it) => it.id), minutes: plan.minutes, seconds: plan.minutes * 60 });
     }
-    played.push({ moves: plan.items.map((it) => it.id), minutes: plan.minutes, seconds: plan.minutes * 60 });
-  }
+    return { then, reps };
+  });
+  const reps = middle(runs.map((r) => r.reps), (a, b) => a - b);
+  const likely = (id) => middle(runs.map((r) => target(byId[id], r.then)), (a, b) => a.kg - b.kg || a.reps - b.reps);
   const date = new Date(now);
   date.setDate(date.getDate() + 28);
   const first = gigs.reduce((most, g) => Math.max(most, daysSince(g.date, now)), 0);
   const weeks = first / 7 + 4;
   return {
     made: now.toISOString(), date: date.toISOString(), room: room(played), reps, perWeek,
-    best: biggest([...seen].map((id) => ({ id, from: target(byId[id], progress), to: target(byId[id], then) }))),
+    best: biggest([...seen].map((id) => ({ id, from: target(byId[id], progress), to: likely(id) }))),
     body: BODY[weeks >= 8 ? 2 : weeks > 4.5 ? 1 : 0],
   };
 }
@@ -80,8 +94,9 @@ export function forecast({ prefs, knee = 0, progress = {}, gigs = [], now = new 
 /** The first time you did something against today. Only ever good news, or nothing. */
 export function proof(gigs, gig) {
   return biggest(Object.entries(gig.best || {}).flatMap(([id, to]) => {
-    const from = byId[id] && gigs.find((g) => g.best?.[id])?.best[id];
-    return from ? [{ id, from, to }] : [];
+    const first = byId[id] && gigs.find((g) => g.best?.[id]), from = first?.best[id];
+    if (!from || (byId[id].hold && holdSeconds(to.reps, gig.bpm) <= holdSeconds(from.reps, first.bpm))) return [];
+    return [{ id, from, to }];
   }));
 }
 

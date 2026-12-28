@@ -1,6 +1,6 @@
 import { byId } from './moves.js';
 import { adapt, makePlan, swapFor, target } from './plan.js';
-import { cameTrue, forecast, proof, room, suggest } from './progress.js';
+import { cameTrue, forecast, holdSeconds, proof, room, suggest } from './progress.js';
 import { BAND, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, breath, C, DAD, exercise, guitar, LITTLE, person } from './draw.js';
@@ -104,11 +104,11 @@ const PICKS = {
 };
 const KNEE_NOTE = ['', 'Keeping it gentle: no squats today.', 'Arms, core and easy hips only. If it\'s swollen, locking or giving way, skip this and get it seen.'];
 const label = (m) => (plan.place === 'girls' && m.kids) || m.name;
-const amount = (m, it) => (m.hold ? `${Math.round((it.reps * 240) / plan.bpm / 5) * 5} sec` : `${it.reps} reps`) + (it.kg ? `, ${it.kg} kg` : '');
+const amount = (m, it) => (m.hold ? `${holdSeconds(it.reps, plan.bpm)} sec` : `${it.reps} reps`) + (it.kg ? `, ${it.kg} kg` : '');
 
 const shown = (degrees) => Math.floor(degrees + 0.05); // 99.6 is not boiling yet
 const span = (r) => `${Math.max(3, (r.degrees - 20) / 0.8)}%`;
-const feat = (m, x, bpm) => (m.hold ? `${Math.round((x.reps * 240) / bpm / 5) * 5} seconds` : `${x.reps} reps`) + (x.kg ? ` at ${x.kg} kg` : '');
+const feat = (m, x, bpm) => (m.hold ? `${holdSeconds(x.reps, bpm)} seconds` : `${x.reps} reps`) + (x.kg ? ` at ${x.kg} kg` : '');
 
 function newPlan() {
   plan = makePlan({ ...state.prefs, knee, progress: state.progress, gigs: state.gigs, seed: Math.floor(Math.random() * 1e6) });
