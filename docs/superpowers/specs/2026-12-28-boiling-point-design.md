@@ -47,12 +47,34 @@ must round to the minutes chosen.
 Needs reps and weight saved per move from now on; older gigs load without them. No improvement
 to show means the line is about reps banked, never a decline.
 
+**Four weeks from now.** Tapping the temperature on the home poster plays the next four weeks:
+the room heats up and the crowd grows, with up to three short lines. Tap again to return.
+No new button or panel. Without a tap, home looks the same.
+- The app runs its own planner and rep rules forward from today's saved progress, using the chosen
+  length, place and knee at the pace of the last two weeks (at least two gigs a week).
+- It shows the date, the heat, total reps, and one move "now / then". Sets are assumed to feel
+  "good" or "easy" in the mix the player has reported; a new player gets a cautious default.
+  Wording is "on track for", never "you will".
+- Body lines are general and hedged, and separate from the simulated numbers:
+  - weeks 1-4: "Stronger before it shows. Your nerves learn first."
+  - weeks 4-8: "Muscle may be starting to grow. You might feel it before you see it."
+  - week 8 on: "This is when shirts can start fitting differently." Our wording, not a study result.
+- No promise about a named body part, weight or belly, and no drawing of a changed body.
+- When the date arrives, the finish screen compares the forecast with what happened, only if it was met
+  or beaten. Otherwise the forecast quietly moves on.
+
 ## Checks
 Unit tests: plan length, heat, venue change, 8-minute rotation covers all five jobs in two gigs,
-suggestions for each case, old saves load. Then full gigs in a browser on phone and desktop sizes.
+suggestions for each case, old saves load, the forecast
+is repeatable and never changes saved progress. Then full gigs in a browser on phone and desktop sizes.
 
 ## Evidence
 - WHO: strengthen all major muscle groups on 2+ days a week. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7719906/
 - About 4 weekly sets per muscle group; weekly volume matters more than frequency. https://pmc.ncbi.nlm.nih.gov/articles/PMC8449772
 - 30 minutes is this app's own target, derived from the table above. It is not a medical figure,
   and it does not cover WHO's separate 150 minutes of aerobic activity.
+- Muscle growth in beginners: studies first measure it at roughly 3-6 weeks, with mixed results, and
+  none found measured shoulders.
+  https://www.researchgate.net/publication/50401359_An_examination_of_the_time_course_of_training-induced_skeletal_muscle_hypertrophy
+- Trial forecast (current planner, 200 runs, 30-60% of sets rated easy): four 8s a week for four weeks
+  gives about 1,200-1,400 reps and +64 degrees; 64-91% of moves gain reps or weight.
