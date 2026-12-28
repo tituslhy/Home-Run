@@ -22,8 +22,7 @@ export const MOVES = [
     cue: 'Seat high, resistance low. Your knee should barely notice.' },
   { id: 'march', name: 'Slow march', slot: 'warm', at: ['home', 'girls'], knee: 1, loop: 'march', a: stand, b: stand,
     cue: 'March on the spot, only as high as feels nice. Swing the arms.', kids: 'Elephant march', kidsCue: 'Big slow stomps. Trunks up!' },
-  { id: 'rolls', name: 'Shoulder rolls', slot: 'warm', at: ['gym', 'home', 'girls'], knee: 2,
-    a: on(stand, { neck: [1, -67], head: [6, -80], ha: [2, -38], hb: [8, -38] }), b: on(stand, { neck: [-1, -72], head: [-1, -87], ha: [-6, -44], hb: [-2, -44] }),
+  { id: 'rolls', name: 'Shoulder rolls', slot: 'warm', at: ['gym', 'home', 'girls'], knee: 2, loop: 'rolls', a: stand, b: stand,
     cue: 'Big slow circles. Unclench the jaw. No, really.', kids: 'Sleepy bears', kidsCue: 'Roll those big bear shoulders awake.' },
 
   // hips: the kneecap's best friends

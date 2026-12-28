@@ -36,7 +36,8 @@ export function person(g, x, y, scale, pose, who = DAD, { flip = false, t = 0, s
   const up = [(neck[0] - hip[0]) / len, (neck[1] - hip[1]) / len];
   const front = [-up[1], up[0]];
   const go = (p, u, f) => [p[0] + up[0] * u + front[0] * f, p[1] + up[1] * u + front[1] * f];
-  const shoulder = go(neck, -5, 0);
+  const { roll = [0, 0] } = pose; // shoulders can circle while the body stays put
+  const shoulder = go(neck, -5, 0).map((v, i) => v + roll[i]);
   const dark = (c) => ({ [C.skin]: '#d99f79', [who.legs]: shade(who.legs, 0.72) }[c] || c);
 
   const big = who.hero;
@@ -175,6 +176,10 @@ export function poseFor(move, beat, total = beat) {
   if (move.loop === 'bike') {
     const a = total * Math.PI, r = 8;
     return { hip: [-9, -45], neck: [7, -71], head: [13, -84], fa: [10 + Math.cos(a) * r, -15 + Math.sin(a) * r], fb: [10 - Math.cos(a) * r, -15 - Math.sin(a) * r], ha: [28, -53], hb: [30, -53] };
+  }
+  if (move.loop === 'rolls') { // forwards, up, back, down
+    const a = total * Math.PI / 2, x = Math.cos(a), y = -Math.sin(a);
+    return { ...st, head: [st.head[0] - x * 0.8, st.head[1]], roll: [x * 7, y * 6], ha: [st.ha[0] + x * 4, st.ha[1] - 3 + y * 5], hb: [st.hb[0] + x * 4, st.hb[1] - 3 + y * 5] };
   }
   if (move.loop === 'breathe') {
     const k = breath(total);

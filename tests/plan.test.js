@@ -168,3 +168,14 @@ test('floor moves start on their own, machines wait for you', () => {
   const kit = MOVES.find((m) => m.kit && m.slot === 'pull');
   assert.ok(kit);
 });
+
+test('shoulder rolls are circles, not breathing', async () => {
+  const { poseFor } = await import('../js/draw.js');
+  const { byId: moves } = await import('../js/moves.js');
+  const at = [0, 1, 2, 3, 4].map((beat) => poseFor(moves.rolls, beat % 4, beat));
+  const [front, up, back, down, again] = at.map((p) => p.roll);
+  assert.ok(front[0] > 4 && back[0] < -4, 'forwards, then back');
+  assert.ok(up[1] < -4 && down[1] > 3, 'up, then down');
+  assert.ok(Math.hypot(front[0] - again[0], front[1] - again[1]) < 1e-6, 'round again every four beats');
+  assert.deepEqual(at[1].hip, at[3].hip); // the body stays still
+});
