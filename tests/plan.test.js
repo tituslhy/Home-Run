@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MOVES, byId } from '../js/moves.js';
 import { adapt, available, barSeconds, makePlan, seconds, setBars, swapFor, target } from '../js/plan.js';
-import { BAND, Session } from '../js/session.js';
+import { BAND, Clock, Session } from '../js/session.js';
 import { SONGS } from '../js/copy.js';
 
 const every = (fn) => {
@@ -222,4 +222,30 @@ test('four 8-minute gigs a week give every muscle group at least four sets', () 
     }
     for (const k of ['hip', 'quad', 'pull', 'push', 'core']) assert.ok(total[k] / runs >= 4, `${place} ${k}: ${(total[k] / runs).toFixed(1)}`);
   }
+});
+
+test('swapping never hands a beginner a hard move, least of all when the knee hurts', () => {
+  const some = Array.from({ length: 6 }, () => ({ moves: [] }));
+  let offered = 0;
+  for (const minutes of [8, 15, 25]) for (const knee of [0, 1, 2]) for (let seed = 1; seed <= 60; seed++) {
+    const plan = makePlan({ minutes, place: 'home', knee, seed });
+    for (let i = 0; i < plan.items.length; i++) for (const gentle of [true, false]) assert.ok(!byId[swapFor(plan, i, { gentle })?.id]?.later, `${seed} ${gentle}`);
+    const s = new Session(plan);
+    while (s.step.item !== 0) { s.ready(); s.tick(); }
+    s.spare({});
+    assert.ok(!s.plan.items.some((it) => byId[it.id].later));
+    const old = makePlan({ minutes, place: 'home', knee, seed, gigs: some });
+    offered += old.items.some((_, i) => byId[swapFor(old, i)?.id]?.later);
+  }
+  assert.ok(offered > 0); // still there once you have a few gigs behind you
+});
+
+test('the clock waits while paused, and a double tap on resume changes nothing', () => {
+  const c = new Clock(1e12);
+  c.pause(1e12 + 19000); c.pause(1e12 + 25000);
+  assert.equal(c.seconds(1e12 + 60000), 19);
+  assert.equal(c.resume(1e12 + 79000), true);
+  assert.equal(c.resume(1e12 + 79001), false);
+  assert.equal(c.seconds(1e12 + 80000), 20);
+  assert.ok(c.began < 1e12 + 1e6);
 });

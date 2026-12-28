@@ -1,7 +1,7 @@
 import { byId } from './moves.js';
 import { makePlan, swapFor } from './plan.js';
 import { bank, cameTrue, forecast, holdSeconds, proof, room, suggest } from './progress.js';
-import { BAND, Session } from './session.js';
+import { BAND, Clock, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
 import { exercise, fitted, VIEWS } from './figure.js';
@@ -266,7 +266,7 @@ $('play').onclick = async () => {
   $('rescued').textContent = '';
   gig = {
     session: new Session(plan), song: compose(plan.seed), queue: [], now: null, n: 0, total: 0,
-    next: null, began: Date.now(), hype: 0.2, flash: 0, bits: [], feels: {}, last: null, paused: false, view: 0,
+    next: null, clock: new Clock(), hype: 0.2, flash: 0, bits: [], feels: {}, last: null, view: 0,
   };
   $('paused').hidden = true;
   $('feel').hidden = true;
@@ -278,7 +278,7 @@ $('play').onclick = async () => {
 
 /** Runs slightly ahead of the ear: writes the next bar just before it is needed. */
 function schedule() {
-  if (!gig || gig.paused || gig.over) return;
+  if (!gig || gig.clock.paused || gig.over) return;
   const { bpm } = gig.session.plan, len = 240 / bpm;
   if (gig.next < ctx.currentTime - len) gig.next = ctx.currentTime + 0.1; // the phone dozed off
   while (gig && !gig.over && gig.next < ctx.currentTime + 0.18) {
@@ -381,8 +381,8 @@ $('feel').onclick = (e) => {
   buzz(12);
 };
 function pause() {
-  if (!gig || gig.paused || gig.over) return;
-  gig.paused = Date.now();
+  if (!gig || gig.clock.paused || gig.over) return;
+  gig.clock.pause();
   coach.hush();
   ctx.suspend();
   $('paused').hidden = false;
@@ -390,9 +390,7 @@ function pause() {
 }
 async function resume() {
   await ctx.resume();
-  if (!gig) return;
-  gig.began += Date.now() - gig.paused; // the clock waits with you
-  gig.paused = false;
+  if (!gig?.clock.resume()) return; // a second tap has nothing left to do
   $('paused').hidden = true;
   screenOn();
 }
@@ -400,7 +398,8 @@ $('pause').onclick = $('quit').onclick = pause;
 $('resume').onclick = resume;
 $('leave').onclick = async () => {
   await ctx.resume();
-  if (gig.paused) gig.began += Date.now() - gig.paused;
+  if (!gig) return;
+  gig.clock.resume();
   // whatever is still ringing belongs to a gig that is over
   band.master.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
   band = new Band(ctx);
@@ -410,7 +409,7 @@ $('leave').onclick = async () => {
   else { dropDraft(); endShow(); go('home'); renderHome(); }
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-addEventListener('keydown', (e) => { if (!$('show').hidden && e.key === 'Escape') (gig?.paused ? resume() : pause()); });
+addEventListener('keydown', (e) => { if (!$('show').hidden && e.key === 'Escape') (gig?.clock.paused ? resume() : pause()); });
 
 function burst(n) {
   if (still.matches) return;
@@ -486,7 +485,7 @@ function drawShow(dt, t) {
   const html = `${num}<small>${esc(sub)}</small>`;
   if (html !== gig.html) { gig.html = html; $('count').innerHTML = html; }
   $('count').style.transform = still.matches || !working || b.type === 'warm' ? '' : `scale(${1 + 0.09 * Math.max(0, 1 - beat * 3)})`;
-  const sec = Math.floor(((gig.paused || Date.now()) - gig.began) / 1000);
+  const sec = Math.floor(gig.clock.seconds());
   $('clock').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 }
 
@@ -518,13 +517,12 @@ function recordNow() {
     gig.title = copy.say(titles.find((x) => !used.has(x)) || any(titles) + any(copy.REMIX), mildNow());
   }
   return {
-    date: new Date(gig.began).toISOString(), title: gig.title, seed: p.seed, bpm: p.bpm, layers: s.layers.length ? [...s.layers] : ['drums'], moves: done, reps: s.reps,
-    seconds: Math.round(((gig.paused || Date.now()) - gig.began) / 1000), place: p.place, knee: p.knee,
+    date: new Date(gig.clock.began).toISOString(), title: gig.title, seed: p.seed, bpm: p.bpm, layers: s.layers.length ? [...s.layers] : ['drums'], moves: done, reps: s.reps,
+    seconds: Math.round(gig.clock.seconds()), place: p.place, knee: p.knee,
     minutes: p.minutes, best: { ...s.best }, feels: done.map((id) => gig.feels[id]).filter(Boolean),
   };
 }
 function finish() {
-  gig.paused = false;
   const before = room(state.gigs);
   record = recordNow();
   const { title, layers } = record, better = proof(state.gigs, record);
@@ -587,7 +585,7 @@ function frame(ms) {
     if (!still.matches) drawThumbs(t);
   } else if (!$('show').hidden && gig) {
     while (gig?.queue.length && gig.queue[0].t <= ctx.currentTime) onBar(gig.queue.shift());
-    if (gig && !gig.paused) drawShow(dt, t);
+    if (gig && !gig.clock.paused) drawShow(dt, t);
   } else if (!$('encore').hidden) {
     const [g, w, h] = fit($('party'));
     confetti = drawBits(g, w, h, confetti, dt * 0.35);

@@ -30,7 +30,7 @@ const bell = (at, axis) => [bar(along(at, axis, -7), along(at, axis, 7), 4, C.wh
 const legsOf = (x, y, z) => [bar([x, 2, -z], [x, y, -z], 4, DARK), bar([x, 2, z], [x, y, z], 4, DARK)];
 const seat = [box(-12, 13, 13, 18, -13, 13), ...legsOf(-9, 13, 10), ...legsOf(10, 13, 10)];
 const seatBack = box(-21, -16, 20, 56, -12, 12);
-const mat = (x0 = -62, x1 = 48) => [box(x0, x1, 0, 1, -24, 24, C.teal, { floor: true })];
+const mat = (x0 = -62, x1 = 48) => [box(x0, x1, 0, 1, -24, 24, '#f0a04b', { floor: true })];
 const pad = (p) => { // the roller sits in front of the shin to push, behind the calf to pull
   const side = p.pull ? -1 : 1, at = p.kn.map((k) => add(add(k, p.shin, 15), p.shinFront, side * 9)), mid = [(at[0][0] + at[1][0]) / 2, (at[0][1] + at[1][1]) / 2, 0];
   return [bar([22, 24, 17], [mid[0], mid[1], 17], 4, DARK), bar([mid[0], mid[1], -12], [mid[0], mid[1], 17], 9, C.pink, { lift: 3 })];

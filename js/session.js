@@ -121,3 +121,16 @@ export class Session {
     };
   }
 }
+
+/** How long you have been playing. Pauses don't count, and pausing or resuming twice is harmless. */
+export class Clock {
+  constructor(now = Date.now()) { this.began = now; this.paused = 0; }
+  pause(now = Date.now()) { this.paused ||= now; }
+  resume(now = Date.now()) {
+    if (!this.paused) return false;
+    this.began += now - this.paused;
+    this.paused = 0;
+    return true;
+  }
+  seconds(now = Date.now()) { return ((this.paused || now) - this.began) / 1000; }
+}

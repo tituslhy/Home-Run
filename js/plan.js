@@ -64,7 +64,8 @@ export function seconds(plan) {
 export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {}, gigs = [], seed = 1 }) {
   const rand = rng(seed);
   if (place === 'girls') minutes = Math.min(15, minutes); // let's be realistic
-  const pool = available(place, knee).filter((m) => !m.later || gigs.length >= 6);
+  const later = gigs.length >= 6; // the hard moves wait until you have a few gigs behind you
+  const pool = available(place, knee).filter((m) => !m.later || later);
   const last = new Map(); // how recently each move was played, to keep the setlist fresh
   gigs.forEach((g, i) => (g.moves || []).forEach((id) => last.set(id, i)));
   const used = new Set();
@@ -90,7 +91,7 @@ export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {},
 
   const warm = knee < 2 ? pool.filter((m) => m.slot === 'warm' && m.knee < 2) : [byId.swings]; // get the legs warm whenever the knee allows
   const plan = {
-    seed, minutes, place, knee,
+    seed, minutes, place, knee, later,
     bpm: 88 + Math.floor(rand() * 7) * 2,
     warm: { id: warm[Math.floor(rand() * warm.length)].id, seconds: WARM[minutes] },
     coolBars: COOL_BARS,
@@ -118,7 +119,7 @@ export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {},
 export function swapFor(plan, index, { progress = {}, gentle = false } = {}) {
   const now = byId[plan.items[index].id];
   const taken = new Set(plan.items.map((i) => i.id));
-  const pool = available(plan.place, gentle ? 2 : plan.knee).filter((m) => m.reps && m.id !== now.id);
+  const pool = available(plan.place, gentle ? 2 : plan.knee).filter((m) => m.reps && m.id !== now.id && (!m.later || plan.later));
   const armsAndCore = ['push', 'pull', 'core'];
   const list = gentle
     ? pool.filter((m) => armsAndCore.includes(m.slot))
