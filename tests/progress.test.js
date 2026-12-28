@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { byId } from '../js/moves.js';
+import { makePlan } from '../js/plan.js';
+import { forecast, heatOf, proof, room, suggest } from '../js/progress.js';
+import { Session } from '../js/session.js';
+
+const MON = new Date(2026, 11, 28, 9), day = (n, h = 9) => new Date(2026, 11, 28 + n, h);
+const gig = (d, minutes = 8, more = {}) => ({ date: d.toISOString(), seed: 1, bpm: 90, layers: [], moves: ['bridge'], reps: 60, seconds: minutes * 60, minutes, ...more });
+
+test('water starts warm, twenty short gigs boil it, and the next room opens', () => {
+  assert.equal(room([]).degrees, 20);
+  assert.equal(room([gig(MON)]).degrees, 24);
+  const nearly = room(Array(19).fill(gig(MON))), done = room(Array(20).fill(gig(MON)));
+  assert.equal(nearly.venue, 0);
+  assert.equal(nearly.degrees, 96);
+  assert.deepEqual([done.venue, done.degrees, done.soldOut], [1, 20, [nearly.name]]);
+});
+
+test('the last venue never runs out', () => {
+  const r = room(Array(2000).fill(gig(MON, 25)));
+  assert.ok(r.name && r.degrees >= 20 && r.degrees <= 100);
+});
+
+test('a gig paused overnight adds only the minutes you chose', () => {
+  assert.equal(heatOf(gig(MON, 8, { seconds: 30000 })), 4);
+  assert.equal(heatOf({ seconds: 30000 }), 12.5); // saved before minutes were kept
+  assert.equal(heatOf({}), 0);
+  assert.equal(heatOf({ seconds: 'x', minutes: 8 }), 0);
+});
+
+test('a good length for today', () => {
+  const s = (gigs, now, o = {}) => suggest({ gigs, now, knee: 0, place: 'gym', ...o });
+  assert.equal(s([], MON).minutes, 8);
+  assert.equal(s([gig(day(-9))], day(3)).minutes, 15); // a fresh Thursday
+  assert.equal(s([gig(day(0)), gig(day(1)), gig(day(2)), gig(day(3))], day(5)).minutes, 8);
+  assert.match(s([gig(day(0), 15), gig(day(1), 15)], day(5)).why, /encore/i);
+  assert.equal(s([gig(day(-9))], day(3), { knee: 2 }).minutes, 8);
+  assert.equal(s([gig(day(3, 7))], day(3, 20)).minutes, 8);
+  assert.equal(s([gig(day(-9))], day(6)).minutes, 25);
+  assert.equal(s([gig(day(-9))], day(6), { place: 'girls' }).minutes, 15);
+  assert.equal(s([], day(6)).minutes, 8); // the very first one is always short
+});
+
+test('nothing it says is a telling-off, and future dates do no harm', () => {
+  for (let d = 0; d < 7; d++) for (const gigs of [[], [gig(day(-40))], [gig(day(0))], [gig(day(400))], [gig(day(0)), gig(day(d))]]) for (const knee of [0, 1, 2]) {
+    const r = suggest({ gigs, knee, place: 'home', now: day(d, 22) });
+    assert.ok([8, 15, 25].includes(r.minutes));
+    assert.ok(r.why && !/behind|miss|only|should|fail/i.test(r.why), r.why);
+  }
+});
+
+const look = (o = {}) => forecast({ prefs: { minutes: 8, place: 'home' }, knee: 0, progress: {}, gigs: [], now: MON, seed: 7, ...o });
+test('the forecast is repeatable, four weeks out, and leaves your progress alone', () => {
+  const progress = { bridge: { reps: 12, kg: 0 } }, gigs = [gig(day(-1))];
+  const before = JSON.stringify([progress, gigs]);
+  const a = look({ progress, gigs });
+  assert.deepEqual(a, look({ progress, gigs }));
+  assert.equal(JSON.stringify([progress, gigs]), before);
+  assert.equal(new Date(a.date) - MON, 28 * 864e5);
+  assert.ok(a.reps > 100);
+  assert.ok(a.best.to.reps > a.best.from.reps || a.best.to.kg > a.best.from.kg);
+});
+
+test('the forecast follows your own pace, from two gigs a week up', () => {
+  assert.equal(look().perWeek, 2);
+  assert.equal(look().room.degrees, 52);
+  const busy = look({ gigs: Array.from({ length: 8 }, (_, i) => gig(day(-i))) });
+  assert.equal(busy.perWeek, 4);
+  assert.equal(look({ gigs: [gig(day(400))] }).perWeek, 2);
+});
+
+test('the forecast never promises a body', () => {
+  for (const ago of [0, 20, 40, 90]) for (const place of ['gym', 'home', 'girls']) for (const knee of [0, 2]) {
+    const f = look({ gigs: ago ? [gig(day(-ago))] : [], prefs: { minutes: 25, place }, knee });
+    assert.ok(!/shoulder|belly|weight|you will/i.test(f.body), f.body);
+  }
+  assert.notEqual(look().body, look({ gigs: [gig(day(-90))] }).body);
+});
+
+test('proof is the first time against today, and never bad news', () => {
+  const then = gig(day(-20), 8, { best: { bridge: { reps: 8, kg: 0 }, press: { reps: 12, kg: 10 } } });
+  const up = gig(MON, 8, { best: { bridge: { reps: 12, kg: 0 } } });
+  assert.deepEqual(proof([then], up), { id: 'bridge', from: { reps: 8, kg: 0 }, to: { reps: 12, kg: 0 } });
+  assert.equal(proof([then], gig(MON, 8, { best: { press: { reps: 8, kg: 12.5 } } })).id, 'press');
+  assert.equal(proof([then], gig(MON, 8, { best: { bridge: { reps: 6, kg: 0 } } })), null);
+  assert.equal(proof([gig(day(-20))], up), null); // an old save without the detail
+  assert.equal(proof([then], gig(MON)), null);
+});
+
+test('a session remembers the best set of each move', () => {
+  const s = new Session(makePlan({ minutes: 8, place: 'gym', knee: 0, seed: 3 }));
+  for (let i = 0; i < 2000 && s.step.type !== 'done'; i++) { s.tick(); s.ready(); }
+  for (const it of s.plan.items) assert.deepEqual(s.best[it.id], { reps: it.reps, kg: it.kg });
+  assert.ok(byId[s.plan.items[0].id]);
+});

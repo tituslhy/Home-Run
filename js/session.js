@@ -22,6 +22,7 @@ export class Session {
     this.layers = [];
     this.reps = 0;
     this.done = {}; // id -> reps completed
+    this.best = {}; // id -> the best single set
     this.go = false;
     this.cut = false;
   }
@@ -75,6 +76,7 @@ export class Session {
     if (before.type === 'set' && this.bar > 0) { // the bar that just ended was a rep
       this.reps++;
       this.done[before.id] = (this.done[before.id] || 0) + 1;
+      if (this.bar > (this.best[before.id]?.reps || 0)) this.best[before.id] = { reps: this.bar, kg: before.kg || 0 };
     }
     let joined = null;
     const auto = !byId[before.id]?.kit && before.item >= 0 && this.bar >= 9; // floor moves start themselves
