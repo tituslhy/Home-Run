@@ -30,14 +30,14 @@ After the first visit it works with no signal, which is handy in a basement gym.
 
 - **Three questions:** how long (8, 15 or 25 minutes), where (gym, living room, with the girls), and how the knee is today.
 - **Water heats long before it boils.** You start at 20 degrees and every minute adds half a degree. It never cools down.
-- **Look how far you've come.** The poster rewinds to day one and replays every gig until today.
-  At 100 the venue is sold out for good and you move to a bigger one. Tap the temperature to see where four weeks takes you.
+  At 100 the venue is sold out for good and you move to a bigger one. Tap "Four weeks from now" to see where four weeks takes you.
 - **Always full body.** Every gig has legs, pull, push and core. The living room is bodyweight only. The gym uses free
   weights, a bike and one machine for pulldowns, shoulders, hamstrings and quads.
 - **A good length for today.** About 30 minutes a week is a full one: four 8s, two 15s or any mix.
 - **The knee gets a vote.** Grumbly drops the squats. Angry leaves arms, core and easy hips. During a gig, *Knee says no* swaps the leg work out and keeps it out.
 - **No looking at the phone.** A coach calls the moves and the last reps, and the rep number is readable from the floor.
 - **It adapts.** Tap Easy, Good or Brutal while you rest and it adjusts next time: reps first, then weight.
+- **Look how far you've come.** The poster rewinds to day one and replays every gig until today.
 - **No streaks to lose.** Two gigs is a good week. The heat only goes up.
 - **With the girls:** exercises become giraffes, bears and drawbridges, and the coach stops swearing.
 

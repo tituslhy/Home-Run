@@ -113,7 +113,7 @@ export class Account {
     }
     const phase = await this.#sync();
     if (phase !== 'synced') return phase;
-    try { must(await this.client.from('gigs').delete().eq('id', id)); } catch (e) { return isOffline(e) ? 'unsure' : 'error'; }
+    try { must(await this.client.from('gigs').delete().eq('id', id)); } catch (e) { return isOffline(e) || !e.code ? 'unsure' : 'error'; } // no code: the answer never came from the database
     this.setState(without());
     await this.#sync(); // sees it is gone and tidies up; if the signal drops here, the next sync does it
     return 'ok';

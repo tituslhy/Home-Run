@@ -72,6 +72,10 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 #list small{font-size:15px;font-weight:600}
 .shelf{background:var(--ink);color:var(--white)}
 .shelf h2{color:var(--white)}
+.shelf .top{flex-wrap:wrap}
+.shelf h2{flex:1}
+#shelfmsg{flex-basis:100%;font-weight:700;color:var(--yellow)}
+#shelfmsg:empty{display:none}
 #shelfnote{margin:8px 0 14px}
 #records{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:16px}
 #records button{background:none;padding:0;text-align:left;display:block;color:var(--white)}

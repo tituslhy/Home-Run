@@ -239,3 +239,12 @@ test('an expired login during a delete shows the way back in', async () => {
   assert.equal(await p.account.remove(p.state.gigs[0]), 'signin');
   assert.equal(p.account.status().phase, 'signin');
 });
+test('a server hiccup during a delete is not reported as "nothing was deleted"', async () => {
+  const c = cloud(), p = phone(c, { gigs: [gig(1)] }); await p.login();
+  const from = c.from;
+  c.from = (table) => ({ ...from(table), delete: () => ({ eq: async () => ({ error: { message: '<html>502 Bad Gateway</html>' } }) }) });
+  assert.equal(await p.account.remove(p.state.gigs[0]), 'unsure');
+  c.from = (table) => ({ ...from(table), delete: () => ({ eq: async () => ({ error: { code: '42501', message: 'permission denied' } }) }) });
+  assert.equal(await p.account.remove(p.state.gigs[0]), 'error');
+  assert.equal(p.state.gigs.length, 1);
+});
