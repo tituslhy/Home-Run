@@ -1,0 +1,58 @@
+# Boiling point: a home screen that makes you want to start
+
+## Why
+The home screen showed four things at once, offered 7 minutes when asked for 8, and drew the
+player with a belly. It should make a tired parent feel good, start quickly, and show that
+something is happening before it can be seen. Water is heating long before it boils.
+
+**Not goals:** tracking weight or looks, streaks, charts, accounts.
+**It has failed if** it ever makes someone feel behind, guilty or like a "before" photo.
+
+## Approaches
+1. **The room heats up (chosen).** The hero is strong from day one; the world changes.
+2. The character gets fitter. Rejected: shows a "before" photo in the hardest weeks and promises
+   a body change the app cannot measure.
+3. A stats page. Rejected: another dashboard.
+
+## Design
+**Home.** Poster, three questions, one button ("Turn up the heat"). Setlist, Records and
+Backstage are small links that open panels. Same on phone and desktop.
+
+**Hero.** Broad shoulders, no belly, guitar up, two girls cheering. Applies to every exercise
+drawing and the icons, not only the poster. Belly, couch and "dad bod" jokes go, including the
+taglines. Swearing stays, aimed at calendars and Slack.
+
+**Heat.** Starts at 20 degrees. Each minute of a gig adds half a degree. It never cools. Colour, sun
+and crowd follow it. At 100 the venue is sold out for good and the next, bigger one opens.
+This replaces the fame ladder. Heat is worked out from saved gigs, so existing ones count.
+
+**Honest length.** Spare time becomes a longer warm-up; 25-minute gigs may add a set. Every plan
+must round to the minutes chosen.
+
+**The week.** Today an 8-minute gig never includes quads. Simulated sets per week, gym, good knee:
+
+| Week | Minutes | Hip | Quad | Push | Pull | Core |
+| --- | --- | --- | --- | --- | --- | --- |
+| 8+8+8+8 | 32 | 12.0 | 0.0 | 6.2 | 5.9 | 9.4 |
+| 15+15 | 30 | 7.9 | 6.1 | 6.1 | 7.2 | 6.0 |
+
+- 8-minute gigs alternate: hip, pull, core, then quad, push, core. An angry knee still swaps leg work.
+- Two gigs is a good week. About 30 minutes is a full one: four 8s, two 15s, or a mix.
+- The app suggests one length for today from the minutes done and days left since Monday. It is a
+  small "good pick today" tag on that button plus one short line in the existing welcome text.
+- It never changes the choice, never says "behind", and after a full week says the rest is encore.
+- An angry knee or a gig already done today always suggests 8.
+
+**Finish.** Shows the heat added and one true "first time / today" line per best improvement.
+Needs reps and weight saved per move from now on; older gigs load without them. No improvement
+to show means the line is about reps banked, never a decline.
+
+## Checks
+Unit tests: plan length, heat, venue change, 8-minute rotation covers all five jobs in two gigs,
+suggestions for each case, old saves load. Then full gigs in a browser on phone and desktop sizes.
+
+## Evidence
+- WHO: strengthen all major muscle groups on 2+ days a week. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7719906/
+- About 4 weekly sets per muscle group; weekly volume matters more than frequency. https://pmc.ncbi.nlm.nih.gov/articles/PMC8449772
+- 30 minutes is this app's own target, derived from the table above. It is not a medical figure,
+  and it does not cover WHO's separate 150 minutes of aerobic activity.
