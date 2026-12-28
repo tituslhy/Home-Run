@@ -1,0 +1,5 @@
+<!DOCTYPE html><meta charset=utf-8><body style="margin:0;background:#2a0f38;color:#fff;font:12px sans-serif"><div id=o style="display:grid;grid-template-columns:repeat(6,1fr)"></div>
+<script type=module>
+import {MOVES} from '/js/moves.js?v=1';import {exercise,BIG,LITTLE,person} from '/js/draw.js';
+for(const m of MOVES){const d=document.createElement('div');d.textContent=m.id;const c=document.createElement('canvas');c.width=440;c.height=230;c.style.width='100%';d.append(c);o.append(d);const g=c.getContext('2d');exercise(g,105,205,1.5,m,0,0.3,{t:1});exercise(g,325,205,1.5,m,2,2,{t:1});}
+</script>
