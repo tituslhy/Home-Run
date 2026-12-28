@@ -51,6 +51,14 @@ Only the project URL and publishable key are in the code. No secret key, ever.
 - Unit tests: offline queue, no duplicates, two devices, first login, names never uploaded.
 - Supabase's security check is clean. A real sign-in by the owner before it is called done.
 
+## Growing it
+Only step 1 is being built now. Nothing in it should need a rewrite for step 2.
+1. **Owner only.** Login, sync, sign out, delete account. Public sign-up stays off.
+2. **Friends, free of charge.** Self sign-up with an invite code, checked by the database and not just
+   the page. Needs custom SMTP, a privacy note, a "not medical advice" line, and a first-time setup:
+   sore spots, equipment, who is in the band.
+3. **Anyone.** Open sign-up, with bot protection, usage limits and a check on the free plan's limits.
+
 ## Limits
 - Built-in email reaches only members of the Supabase team and is rate limited. Inviting anyone else
   needs an email service (custom SMTP) first. https://supabase.com/docs/guides/auth/auth-smtp
