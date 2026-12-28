@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canUse, fromRow, gigId, mergeGigs, pickProfile, toProfile, toRow, waiting } from '../js/sync.js';
+import { canUse, fromRow, gigId, mergeGigs, mergeProfile, same, toProfile, toRow, waiting } from '../js/sync.js';
 import { clean } from '../js/store.js';
 
 const gig = (n, more = {}) => ({ date: `2026-12-0${n}T08:00:00.000Z`, title: 'Clam Jam', seed: n * 7919, bpm: 96, layers: ['drums'], moves: ['clam'], reps: 24, seconds: 480, place: 'gym', knee: 0, minutes: 8, best: { clam: 12 }, feels: ['good'], ...more });
@@ -29,12 +29,17 @@ test('the girls\' names never leave the phone', () => {
   assert.doesNotMatch(sent, /Zebedina|Quill|names/);
   assert.equal(toRow(state.gigs[0]).details.title, 'Clam Jam');
 });
-test('which settings win', () => {
-  const p = { progress: {} };
-  assert.equal(pickProfile({ remote: null, dirty: false, first: true }), 'local');
-  assert.equal(pickProfile({ remote: p, dirty: true, first: true }), 'remote');
-  assert.equal(pickProfile({ remote: p, dirty: true, first: false }), 'local');
-  assert.equal(pickProfile({ remote: p, dirty: false, first: false }), 'remote');
+test('settings merge piece by piece, so a tap here cannot undo progress made there', () => {
+  const p = (minutes, clam, more = {}) => ({ progress: { clam: { reps: clam, kg: 0 }, ...more }, prefs: { minutes, place: 'gym' }, mild: false, voice: true });
+  assert.deepEqual(mergeProfile(p(8, 10), p(15, 10), p(8, 12)), p(15, 12));
+  assert.deepEqual(mergeProfile(p(8, 10), p(8, 11), p(25, 10)), p(25, 11));
+  assert.deepEqual(mergeProfile(null, p(15, 8, { plank: { reps: 9, kg: 0 } }), p(8, 12)), p(8, 12, { plank: { reps: 9, kg: 0 } }));
+  assert.deepEqual(mergeProfile(null, p(15, 8), null), p(15, 8));
+  assert.deepEqual(mergeProfile(p(8, 10, { future: { reps: 5, kg: 0 } }), p(8, 10), p(8, 10, { future: { reps: 5, kg: 0 } })).progress.future, { reps: 5, kg: 0 });
+});
+test('comparing ignores the order the database hands things back in', () => {
+  assert.ok(same({ a: 1, b: { c: [1, 2], d: 2 } }, { b: { d: 2, c: [1, 2] }, a: 1 }));
+  assert.ok(!same({ a: [1, 2] }, { a: [2, 1] }));
 });
 test('a phone that belongs to someone else is never mixed up', () => {
   assert.equal(canUse(null, 'a'), true);

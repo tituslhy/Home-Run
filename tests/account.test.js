@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Account } from '../js/account.js';
-import { gigId, toRow } from '../js/sync.js';
+import { gigId, same, toRow } from '../js/sync.js';
 import { clean } from '../js/store.js';
 
 const gig = (n, more = {}) => ({ date: new Date(1.79e12 + n * 36e5).toISOString(), title: 'Clam Jam', seed: n, bpm: 96, layers: ['drums'], moves: ['clam'], reps: 24, seconds: 480, place: 'gym', knee: 0, minutes: 8, best: { clam: 12 }, feels: ['good'], ...more });
 
+const shuffled = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, shuffled(x)])) : v); // jsonb keeps no key order
 /** A pretend Supabase that keeps rows per person, like the real rules do. */
 function cloud() {
   const c = { gigs: {}, profiles: {}, user: null, down: false, during: null, calls: [], auth: {}, bad: null, sendError: null };
@@ -19,7 +20,7 @@ function cloud() {
   c.from = (table) => ({
     select: () => {
       const q = { order: () => q, range: async (a, b) => { await c.during?.(); return c.down ? { data: null, error: net } : { data: [...mine().values()].sort((x, y) => (x.played_at < y.played_at ? -1 : 1)).slice(a, b + 1), error: null }; },
-        maybeSingle: async () => (c.down ? { data: null, error: net } : { data: c.profiles[c.user] ?? null, error: null }) };
+        maybeSingle: async () => (c.down ? { data: null, error: net } : { data: c.profiles[c.user] ? shuffled(c.profiles[c.user]) : null, error: null }) };
       return q;
     },
     upsert: async (rows, opts) => {
@@ -102,6 +103,20 @@ test('settings: the account wins at first, then the last change wins, and names 
   assert.equal(one.state.names.big, 'Zebedina');
   assert.doesNotMatch(JSON.stringify(c.profiles), /Zebedina|Other/);
 });
+test('a tap on the laptop during a sync does not undo the phone\'s progress', async () => {
+  const c = cloud(), one = phone(c, { progress: { clam: { reps: 10, kg: 0 } } }), two = phone(c); await one.login(); await two.login();
+  one.state = { ...one.state, progress: { clam: { reps: 12, kg: 0 } } }; await one.account.sync();
+  c.during = () => { c.during = null; two.state = { ...two.state, prefs: { ...two.state.prefs, minutes: 15 } }; };
+  await two.account.sync(); await two.account.sync(); await one.account.sync();
+  for (const p of [one, two]) { assert.equal(p.state.progress.clam.reps, 12); assert.equal(p.state.prefs.minutes, 15); }
+});
+test('a sync with no news uploads nothing and looks like no change', async () => {
+  const c = cloud(), p = phone(c, { gigs: [gig(1)], progress: { clam: { reps: 10, kg: 0 }, plank: { reps: 9, kg: 0 } } }); await p.login();
+  const before = structuredClone(p.state), calls = c.calls.length;
+  await p.account.sync();
+  assert.ok(same(before, p.state));
+  assert.equal(c.calls.length, calls);
+});
 test('one bad gig does not block the others', async () => {
   const c = cloud(); c.bad = gigId(gig(2));
   const p = phone(c, { gigs: [gig(1), gig(2), gig(3)] }); await p.login();
@@ -109,10 +124,11 @@ test('one bad gig does not block the others', async () => {
   assert.equal(p.account.status().waiting, 1);
 });
 test('the code page never says who has an account, but does explain real problems', async () => {
-  const c = cloud(), p = phone(c), say = async (error) => { c.sendError = error; return p.account.sendCode(' A@b.test '); };
+  const c = cloud(), p = phone(c), say = async (error) => { c.sendError = error; p.account.note({ asked: '' }); return p.account.sendCode(' A@b.test '); };
   assert.equal(await say(null), 'sent');
   assert.equal(await say({ code: 'otp_disabled' }), 'sent');
   assert.equal(await say({ code: 'over_email_send_rate_limit' }), 'wait');
+  assert.equal(p.account.status().asked, 'a@b.test'); // the last code may still work, so keep the box for it
   assert.equal(await say({ code: 'email_address_not_authorized' }), 'unauthorised');
   assert.equal(await say({ name: 'AuthRetryableFetchError' }), 'offline');
   assert.deepEqual(c.calls[0][1], { email: 'a@b.test', options: { shouldCreateUser: false } });

@@ -34,7 +34,19 @@ export function waiting(gigs, sent) {
 }
 
 export const toProfile = ({ progress, prefs, mild, voice, forecast }) => ({ progress, prefs, mild, voice, ...(forecast && { forecast }) });
-/** First login: the account wins if it has anything. After that, this phone wins only if something changed here. */
-export const pickProfile = ({ remote, dirty, first }) => (!remote || (dirty && !first) ? 'local' : 'remote');
+const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+/** Equal, whatever order the keys come in: the database does not keep it. */
+export const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+
+/** Piece by piece: what changed here since the last sync stays, and everything else follows the account. */
+export function mergeProfile(base, local, remote) {
+  if (!remote) return local;
+  const pick = (b, l, r) => (l === undefined || (r !== undefined && (!base || same(l, b))) ? r : l);
+  const each = (b = {}, l = {}, r = {}) => Object.fromEntries([...new Set([...Object.keys(r), ...Object.keys(l)])].map((k) => [k, pick(b[k], l[k], r[k])]));
+  const { progress, prefs, ...rest } = local;
+  const { progress: rp, prefs: rf, ...rr } = remote;
+  const { progress: bp, prefs: bf, ...br } = base ?? {};
+  return { ...each(br, rest, rr), progress: each(bp, progress, rp), prefs: each(bf, prefs, rf) };
+}
 /** A different person has to sign out first. Nothing is switched or wiped by itself. */
 export const canUse = (owner, userId) => !owner || owner === userId;

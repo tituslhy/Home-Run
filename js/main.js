@@ -9,7 +9,7 @@ import { cover } from './cover.js';
 import * as copy from './copy.js';
 import { clean, load, save } from './store.js';
 import { Account, connect } from './account.js';
-import { mergeGigs } from './sync.js';
+import { mergeGigs, same } from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -579,7 +579,7 @@ const account = new Account({
   client,
   getState: () => state,
   setState: (next) => {
-    const changed = JSON.stringify(next) !== JSON.stringify(state);
+    const changed = !same(next, state);
     state = next;
     save(state); copy.configure(state);
     if (changed) { stale = true; catchUp(); }
@@ -594,7 +594,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) acco
 let asking = false; // logging in again on a phone that is already yours
 const LOGIN = {
   offline: 'No signal. You need it once to log in, then the app works without.',
-  wait: 'Too many codes for now. Give it an hour, then try again.',
+  wait: 'Use the last code you got, or wait a minute and ask again. If it still says this, give it an hour.',
   unauthorised: 'The app can\'t send email to that address yet.',
   wrong: 'That code didn\'t work. Check it, or get a new one.',
   other: 'This phone holds someone else\'s records. They need to sign out first, in Backstage.',
@@ -637,7 +637,7 @@ $('notnow').onclick = () => { asking = false; renderAccount(); };
 $('again').onclick = () => { asking = true; $('email').value = account.status().email; $('settings').close(); renderAccount(); };
 $('signout').onclick = async () => {
   const { waiting } = account.status();
-  if (!confirm(waiting ? `${waiting} ${waiting === 1 ? 'gig has' : 'gigs have'} not been uploaded and will be lost. Sign out anyway?` : 'Sign out? Your records stay in your account, and this phone is cleared.')) return;
+  if (!confirm(waiting ? `${waiting} ${waiting === 1 ? 'gig has' : 'gigs have'} not been uploaded and will be lost. Sign out anyway?` : 'Sign out? Your records stay in your account. This phone is cleared, including the girls\' names, which are only kept here.')) return;
   await account.signOut();
   $('settings').close();
 };

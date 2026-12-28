@@ -1,6 +1,6 @@
 // Talks to Supabase. The phone always has its own copy, so nothing in here can stop a gig.
 import { clean } from './store.js';
-import { canUse, fromRow, mergeGigs, pickProfile, toProfile, toRow, waiting } from './sync.js';
+import { canUse, fromRow, mergeGigs, mergeProfile, same, toProfile, toRow, waiting } from './sync.js';
 
 const URL = 'https://omezwcmiiagkafnuqcjp.supabase.co';
 const PUBLIC_KEY = 'sb_publishable_gKbgLBXcrpSN4zYN-qK2Lw_w-d3u01B'; // meant to be public: the database rules do the guarding
@@ -19,7 +19,7 @@ export class Account {
     Object.assign(this, { client, storage, getState, setState, onChange, phase: 'idle' });
     let saved = {};
     try { saved = JSON.parse(storage.getItem(KEY)) ?? {}; } catch { /* start again */ }
-    this.meta = { owner: null, email: '', sent: [], first: true, base: null, asked: '', ...saved };
+    this.meta = { owner: null, email: '', sent: [], base: null, asked: '', ...saved };
   }
   note(more) {
     Object.assign(this.meta, more);
@@ -36,7 +36,10 @@ export class Account {
     if (!this.client) return 'offline';
     try {
       const { error } = await this.client.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
-      if (error && !HIDDEN.includes(error.code)) return why(error);
+      if (error && !HIDDEN.includes(error.code)) {
+        if (why(error) === 'wait') this.note({ asked: email }); // the last code may still work, so offer the box for it
+        return why(error);
+      }
     } catch (e) { return why(e); }
     this.note({ asked: email }); // phones may reload the app while you are off reading the email
     return 'sent';
@@ -65,19 +68,16 @@ export class Account {
       const rows = await this.#pull();
       const remote = must(await this.client.from('profiles').select('details').maybeSingle())?.details;
       const there = [...rows.map((r) => r.id), ...await this.#push(waiting(this.getState().gigs, rows.map((r) => r.id)))];
-      const before = JSON.stringify(toProfile(this.getState()));
-      const winner = pickProfile({ remote, dirty: before !== this.meta.base, first: this.meta.first });
-      if (winner === 'local') must(await this.client.from('profiles').upsert({ user_id: owner, details: JSON.parse(before), updated_at: new Date().toISOString() }, { onConflict: 'user_id' }));
+      const before = toProfile(this.getState());
+      const merged = mergeProfile(this.meta.base, before, remote);
+      if (!same(merged, remote)) must(await this.client.from('profiles').upsert({ user_id: owner, details: merged, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }));
 
-      // Nothing below waits, so a gig that finished meanwhile cannot slip through.
+      // Nothing below waits, so a gig or a tap that happened meanwhile cannot slip through.
       if (this.meta.owner !== owner) return this.move('idle');
       const now = this.getState();
-      const untouched = JSON.stringify(toProfile(now)) === before;
       const theirs = clean({ gigs: rows.flatMap((r) => { try { return [fromRow(r)]; } catch { return []; } }) }).gigs;
-      const useRemote = winner === 'remote' && (untouched || this.meta.first);
-      const next = { ...(useRemote ? clean({ ...now, ...toProfile(remote) }) : now), gigs: mergeGigs(now.gigs, theirs) };
-      this.setState(next);
-      this.note({ sent: there, first: false, base: useRemote ? JSON.stringify(toProfile(next)) : winner === 'local' ? before : this.meta.base });
+      this.setState(clean({ ...now, ...mergeProfile(before, toProfile(now), merged), names: now.names, gigs: mergeGigs(now.gigs, theirs) }));
+      this.note({ sent: there, base: merged });
       return this.move('synced');
     } catch (e) { return this.move(isOffline(e) ? 'offline' : 'error'); }
   }
@@ -123,7 +123,7 @@ export class Account {
   }
   #forget() {
     this.storage.removeItem(KEY); this.storage.removeItem(SESSION);
-    this.meta = { owner: null, email: '', sent: [], first: true, base: null, asked: '' };
+    this.meta = { owner: null, email: '', sent: [], base: null, asked: '' };
     this.setState(clean(null));
     this.move('idle');
   }
