@@ -142,3 +142,11 @@ test('proof for a hold compares seconds, because every song has its own tempo', 
   assert.equal(proof([at(88, 12)], at(100, 13)), null);
   assert.equal(proof([at(100, 8)], at(88, 12)).id, 'plank');
 });
+
+test('a tampered backup cannot smuggle anything in through your progress', async () => {
+  const { clean } = await import('../js/store.js');
+  const evil = '<img src=x onerror=alert(1)>';
+  const { progress } = clean({ gigs: [], progress: { bridge: { reps: evil, kg: 0 }, press: { reps: 10, kg: evil }, plank: null, [evil]: { reps: 9, kg: 0 }, pulldown: { reps: 12, kg: 27.5, x: evil } } });
+  assert.deepEqual(progress, { pulldown: { reps: 12, kg: 27.5 } });
+  assert.deepEqual(clean({ progress: 'x' }).progress, {});
+});

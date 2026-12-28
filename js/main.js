@@ -126,7 +126,7 @@ function renderPicks() {
 function renderList() {
   $('list').innerHTML = plan.items.map((it, i) => {
     const m = byId[it.id];
-    return `<li><canvas data-id="${it.id}"></canvas><span><b>${esc(label(m))}</b><small>${it.sets} &times; ${amount(m, it)}</small></span>${swapFor(plan, i) ? `<button class="quiet" data-swap="${i}" aria-label="Swap ${esc(label(m))}">Swap</button>` : ''}</li>`;
+    return `<li><canvas data-id="${it.id}"></canvas><span><b>${esc(label(m))}</b><small>${it.sets} &times; ${esc(amount(m, it))}</small></span>${swapFor(plan, i) ? `<button class="quiet" data-swap="${i}" aria-label="Swap ${esc(label(m))}">Swap</button>` : ''}</li>`;
   }).join('');
   drawThumbs(0);
 }
