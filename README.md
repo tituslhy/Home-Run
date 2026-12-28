@@ -40,7 +40,7 @@ After the first visit it works with no signal, which is handy in a basement gym.
 - **No streaks to lose.** Two gigs is a good week. The heat only goes up.
 - **With the girls:** exercises become giraffes, bears and drawbridges, and the coach stops swearing.
 
-Everything is stored on the phone, in the browser's `localStorage`. No account, no server, no tracking. *Backstage* has a backup you can copy to another phone.
+You log in with a code sent to your email. Records are saved on the phone first, so gigs work with no signal, then synced to your account in Supabase, where the database only lets each person read their own. The girls' names never leave the phone. No tracking. *Backstage* has sign out, delete my account, and a backup you can copy. The database setup is in `supabase/migrations`, and ideas for later are in `docs/drawer`.
 
 ## About the knee
 

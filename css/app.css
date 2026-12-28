@@ -54,6 +54,16 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 #kneenote:empty{display:none}
 #kneenote{font-weight:600;font-size:16px}
 #play{width:100%;font-size:clamp(19px,6vw,24px);padding:17px}
+#login,#login fieldset{display:grid;gap:12px}
+#login label{font-weight:800}
+#login input{width:100%;background:var(--white);color:var(--ink);border:0;border-radius:12px;padding:13px 14px;font-size:18px}
+#code{letter-spacing:.2em;font-variant-numeric:tabular-nums}
+#login .big{width:100%}
+#loginnote:empty{display:none}
+#loginnote{color:var(--yellow);font-weight:700}
+.locked #picks,.locked #play,.locked nav{display:none}
+#account{display:grid;gap:8px;overflow-wrap:anywhere}
+#who{font-weight:700}
 .setlist{background:var(--yellow)}
 #list{list-style:none;margin:14px 0;padding:0}
 #list li{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-bottom:2.5px solid var(--ink)}

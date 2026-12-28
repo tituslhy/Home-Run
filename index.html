@@ -27,6 +27,23 @@
     </button>
   </section>
   <section class="book">
+    <form id="login" hidden>
+      <h2>Who's on stage?</h2>
+      <fieldset id="askemail">
+        <label for="email">Your email</label>
+        <input id="email" type="email" autocomplete="email" required>
+        <button class="big">Email me a code</button>
+      </fieldset>
+      <fieldset id="askcode" hidden disabled>
+        <p id="codesent"></p>
+        <label for="code">Your code</label>
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required>
+        <button class="big">Let me in</button>
+        <button type="button" id="restart" class="quiet">Use another email, or get a new code</button>
+      </fieldset>
+      <p id="loginnote" role="status"></p>
+      <button type="button" id="notnow" class="quiet" hidden>Not now, back to the app</button>
+    </form>
     <form id="picks">
       <fieldset><legend>How long have you got?</legend><div class="seg" id="minutes"></div><p id="why"></p></fieldset>
       <fieldset><legend>Where's the gig?</legend><div class="seg" id="place"></div></fieldset>
@@ -62,9 +79,14 @@
     <label class="row"><span>Small ears nearby (no swearing)</span><input type="checkbox" id="mild"></label>
     <label class="row"><span>The big one's name</span><input id="big" maxlength="14" autocomplete="off"></label>
     <label class="row"><span>The little one's name</span><input id="little" maxlength="14" autocomplete="off"></label>
+    <section id="account">
+      <p id="who"></p>
+      <p id="synced" role="status"></p>
+      <div class="pair"><button id="again" class="quiet" hidden>Log in again</button><button id="signout" class="quiet">Sign out</button><button id="erase" class="quiet">Delete my account</button></div>
+    </section>
     <details>
-      <summary>Move everything to another phone</summary>
-      <p>Everything lives on this phone only. Copy this text and paste it into the app on the other one.</p>
+      <summary>Keep your own backup</summary>
+      <p>This text is everything on this phone, including the girls' names. Restoring adds its gigs to the ones already here.</p>
       <textarea id="backup" rows="4" spellcheck="false" aria-label="Backup text"></textarea>
       <div class="pair"><button id="copy" class="quiet">Copy backup</button><button id="restore" class="quiet">Restore from this text</button></div>
     </details>
@@ -104,6 +126,7 @@
   <button id="listen" class="big">Play my song</button>
   <div class="pair"><button id="keep" class="quiet">Save as audio</button><button id="home2" class="quiet">Done</button></div>
 </main>
+<script defer src="vendor/supabase-2.121.0.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

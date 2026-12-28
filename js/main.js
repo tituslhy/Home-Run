@@ -8,6 +8,8 @@ import { Coach } from './coach.js';
 import { cover } from './cover.js';
 import * as copy from './copy.js';
 import { clean, load, save } from './store.js';
+import { Account, connect } from './account.js';
+import { mergeGigs } from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -175,7 +177,7 @@ function renderSettings() {
   $('backup').value = JSON.stringify(state);
 }
 function renderHome() { newPlan(); renderPicks(); renderList(); renderHeat(); renderShelf(); renderSettings(); }
-const keep = () => { save(state); copy.configure(state); $('backup').value = JSON.stringify(state); };
+const keep = () => { save(state); copy.configure(state); $('backup').value = JSON.stringify(state); syncSoon(); };
 
 $('picks').addEventListener('submit', (e) => e.preventDefault());
 $('picks').addEventListener('change', ({ target: { name, value } }) => {
@@ -203,7 +205,8 @@ $('restore').onclick = () => {
   let next;
   try { next = JSON.parse($('backup').value); } catch { next = null; }
   if (!next || !Array.isArray(next.gigs)) { $('settingsnote').textContent = 'That doesn\'t look like a Dad Band backup.'; return; }
-  state = clean(next);
+  const old = clean(next);
+  state = { ...old, gigs: mergeGigs(state.gigs, old.gigs) }; // adds, never replaces: some gigs here may not be uploaded yet
   keep(); renderHome();
   $('settingsnote').textContent = `Restored. ${state.gigs.length} records on the shelf.`;
 };
@@ -211,7 +214,7 @@ $('restore').onclick = () => {
 // -- panels: one thing at a time ---
 for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => { $(b.dataset.open).showModal(); $(b.dataset.open).scrollTop = 0; drawThumbs(0); };
 for (const d of document.querySelectorAll('dialog')) d.onclick = (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); };
-$('shelf').onclose = () => stopDeck();
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => { if (d.id === 'shelf') stopDeck(); catchUp(); });
 
 // -- playing a record ----------------------------------------------------------------------------------
 let deck = null;
@@ -251,7 +254,7 @@ let gig = null;
 let lock = null;
 const screenOn = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* their screen, their rules */ } };
 const buzz = (p) => { try { if (!still.matches) navigator.vibrate?.(p); } catch { /* iPhones don't */ } };
-const go = (id) => { for (const s of ['home', 'show', 'encore']) $(s).hidden = s !== id; scrollTo(0, 0); };
+const go = (id) => { for (const s of ['home', 'show', 'encore']) $(s).hidden = s !== id; scrollTo(0, 0); catchUp(); };
 
 $('play').onclick = async () => {
   stopDeck();
@@ -562,7 +565,92 @@ function frame(ms) {
     confetti = drawBits(g, w, h, confetti, dt * 0.35);
   }
 }
+
+// -- your account --------------------------------------------------------------------------------------
+let stale = false; // a sync brought news, but this is not the moment to redraw
+function catchUp() {
+  if (!stale || $('home').hidden || document.querySelector('dialog[open]')) return;
+  stale = false;
+  renderHome();
+}
+let client;
+try { client = embedded ? undefined : connect(); } catch { /* the app still works, it just can't sync */ }
+const account = new Account({
+  client,
+  getState: () => state,
+  setState: (next) => {
+    const changed = JSON.stringify(next) !== JSON.stringify(state);
+    state = next;
+    save(state); copy.configure(state);
+    if (changed) { stale = true; catchUp(); }
+  },
+  onChange: () => renderAccount(),
+});
+let timer;
+function syncSoon() { clearTimeout(timer); timer = setTimeout(() => account.sync(), 1500); }
+addEventListener('online', () => account.sync());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) account.sync(); });
+
+let asking = false; // logging in again on a phone that is already yours
+const LOGIN = {
+  offline: 'No signal. You need it once to log in, then the app works without.',
+  wait: 'Too many codes for now. Give it an hour, then try again.',
+  unauthorised: 'The app can\'t send email to that address yet.',
+  wrong: 'That code didn\'t work. Check it, or get a new one.',
+  other: 'This phone holds someone else\'s records. They need to sign out first, in Backstage.',
+  error: 'Something went wrong on our side. Try again in a minute.',
+};
+const SYNC = {
+  idle: 'Not synced yet.', syncing: 'Syncing...', synced: 'Everything is saved to your account.',
+  offline: 'No signal. Your gigs are safe here and will upload later.',
+  signin: 'Syncing is paused until you log in again. Nothing is lost.',
+  error: 'Couldn\'t sync just now. Your gigs are safe here and it will try again.',
+};
+function renderAccount() {
+  const { owner, email, asked, phase, waiting } = account.status(), locked = !embedded && (!owner || asking);
+  $('home').classList.toggle('locked', locked);
+  $('login').hidden = !locked;
+  $('askemail').hidden = $('askemail').disabled = !!asked;
+  $('askcode').hidden = $('askcode').disabled = !asked;
+  $('codesent').textContent = asked ? `If ${asked} is on the guest list, a code is on its way. Check your spam too.` : '';
+  $('notnow').hidden = !owner;
+  $('account').hidden = embedded;
+  $('who').textContent = `Signed in as ${email}`;
+  $('synced').textContent = phase === 'synced' && waiting ? `${waiting} ${waiting === 1 ? 'gig' : 'gigs'} still waiting to upload.` : SYNC[phase];
+  $('again').hidden = phase !== 'signin';
+}
+$('login').onsubmit = async (e) => {
+  e.preventDefault();
+  const { asked } = account.status(), buttons = $('login').querySelectorAll('.big');
+  $('loginnote').textContent = 'One second...';
+  buttons.forEach((b) => { b.disabled = true; });
+  const result = asked ? await account.enterCode(asked, $('code').value) : await account.sendCode($('email').value);
+  buttons.forEach((b) => { b.disabled = false; });
+  $('loginnote').textContent = LOGIN[result] ?? '';
+  if (result === 'ok') { asking = false; $('code').value = ''; account.sync(); }
+  renderAccount();
+  if (result === 'sent') $('code').focus();
+  if (result === 'ok') $('play').focus();
+};
+$('restart').onclick = () => { account.note({ asked: '' }); $('code').value = $('loginnote').textContent = ''; renderAccount(); $('email').focus(); };
+$('notnow').onclick = () => { asking = false; renderAccount(); };
+$('again').onclick = () => { asking = true; $('email').value = account.status().email; $('settings').close(); renderAccount(); };
+$('signout').onclick = async () => {
+  const { waiting } = account.status();
+  if (!confirm(waiting ? `${waiting} ${waiting === 1 ? 'gig has' : 'gigs have'} not been uploaded and will be lost. Sign out anyway?` : 'Sign out? Your records stay in your account, and this phone is cleared.')) return;
+  await account.signOut();
+  $('settings').close();
+};
+$('erase').onclick = async () => {
+  if (!confirm('Delete your account and every record in it, for good? This cannot be undone.')) return;
+  const result = await account.deleteAccount();
+  if (result === 'ok') $('settings').close();
+  else $('settingsnote').textContent = result === 'signin' ? 'Log in again first, then delete.' : result === 'offline' ? 'No signal, so nothing was deleted.' : 'That didn\'t work, so nothing was deleted. Try again later.';
+};
+
 renderHome();
+renderAccount();
+account.sync();
 requestAnimationFrame(frame);
 
 if ('serviceWorker' in navigator && !embedded) navigator.serviceWorker.register('sw.js').catch(() => { /* still works, just not offline */ });

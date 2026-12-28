@@ -1,4 +1,4 @@
-// Everything stays on this phone. There is no server.
+// This phone's own copy, so everything works with no signal. account.js keeps it in step with your login.
 import { byId } from './moves.js';
 
 const KEY = 'dadband.v1';

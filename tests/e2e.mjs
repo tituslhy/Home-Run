@@ -10,6 +10,7 @@ const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gestur
 
 async function phone(name, fn) {
   const cx = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined });
+  await cx.addInitScript(() => localStorage.getItem('dadband.account.v1') || localStorage.setItem('dadband.account.v1', JSON.stringify({ owner: 'e2e', email: 'e2e@example.test' }))); // past the login page, never syncing
   const page = await cx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
