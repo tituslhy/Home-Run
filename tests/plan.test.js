@@ -14,7 +14,7 @@ const maxed = Object.fromEntries(MOVES.filter((m) => m.reps).map((m) => [m.id, {
 test('8 minutes means 8 minutes, even when every move is at its hardest', () => every((o) => {
   for (const progress of [{}, maxed]) {
     const min = seconds(makePlan({ ...o, progress })) / 60;
-    const asked = o.place === 'girls' ? Math.min(15, o.minutes) : o.minutes;
+    const asked = o.minutes;
     assert.ok(min <= asked + 1e-6 && Math.round(min) === asked, `${JSON.stringify(o)} takes ${min.toFixed(2)}`);
   }
 }));

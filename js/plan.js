@@ -63,7 +63,6 @@ export function seconds(plan) {
 
 export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {}, gigs = [], seed = 1 }) {
   const rand = rng(seed);
-  if (place === 'girls') minutes = Math.min(15, minutes); // let's be realistic
   const later = gigs.length >= 6; // the hard moves wait until you have a few gigs behind you
   const pool = available(place, knee).filter((m) => !m.later || later);
   const last = new Map(); // how recently each move was played, to keep the setlist fresh

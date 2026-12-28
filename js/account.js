@@ -53,13 +53,17 @@ export class Account {
       const { session } = must(await this.client.auth.getSession());
       if (session?.user.id !== owner) return this.move('signin');
       const rows = await this.#pull();
-      const remote = must(await this.client.from('profiles').select('details').maybeSingle())?.details;
+      let remote = must(await this.client.from('profiles').select('details').maybeSingle())?.details;
       const here = new Set(rows.map((r) => r.id)), gone = new Set(this.meta.sent.filter((id) => !here.has(id))); // deleted on another device
       if (gone.size) this.setState({ ...this.getState(), gigs: this.getState().gigs.filter((g) => !gone.has(gigId(g))) });
       const there = [...rows.map((r) => r.id), ...await this.#push(waiting(this.getState().gigs, rows.map((r) => r.id)))];
+      const cleared = gone.size && !rows.length; // the last record was deleted: targets start fresh everywhere
+      if (!cleared) this.note({ sent: there });
+      const saved = remote;
+      if (cleared && remote) { const { forecast, ...rest } = remote; remote = { ...rest, progress: {} }; }
       const before = structuredClone(toProfile(this.getState())); // a copy: a tap changes the original while we wait
       const merged = mergeProfile(this.meta.base, before, remote);
-      if (!same(merged, remote)) must(await this.client.from('profiles').upsert({ user_id: owner, details: merged, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }));
+      if (!same(merged, saved)) must(await this.client.from('profiles').upsert({ user_id: owner, details: merged, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }));
 
       // Nothing below waits, so a gig or a tap that happened meanwhile cannot slip through.
       if (this.meta.owner !== owner) return this.move('idle');
@@ -72,8 +76,8 @@ export class Account {
   }
   async #pull() {
     const rows = [];
-    for (let from = 0; ; from += PAGE) {
-      const page = must(await this.client.from('gigs').select('id,played_at,details').order('played_at').order('id').range(from, from + PAGE - 1));
+    for (let last = '00000000-0000-0000-0000-000000000000'; ; last = rows.at(-1).id) { // by id, so a deletion between pages can't hide a row
+      const page = must(await this.client.from('gigs').select('id,played_at,details').order('id').gt('id', last).limit(PAGE));
       rows.push(...page);
       if (page.length < PAGE) return rows;
     }
@@ -95,33 +99,23 @@ export class Account {
     return done;
   }
 
-  /** Deletes one record from the account first and then from here, so it can't half happen and come back. */
+  /** Deletes one record. It syncs first, so an out-of-date phone never decides anything from old news. */
   async remove(gig) {
     while (this.running) await this.running;
     return (this.running = this.#remove(gigId(gig)).finally(() => { this.running = null; }));
   }
   async #remove(id) {
-    const { owner } = this.meta;
-    const without = () => {
-      const now = this.getState(), gigs = now.gigs.filter((g) => gigId(g) !== id);
-      return gigs.length ? { ...now, gigs } : { ...now, gigs, progress: {}, forecast: undefined }; // a clean slate
-    };
-    if (owner) {
-      if (!this.client) return 'offline';
-      try {
-        const { session } = must(await this.client.auth.getSession());
-        if (session?.user.id !== owner) return 'signin';
-        must(await this.client.from('gigs').delete().eq('id', id));
-        this.note({ sent: this.meta.sent.filter((x) => x !== id) });
-        const next = without();
-        if (!next.gigs.length) {
-          const details = structuredClone(toProfile(next));
-          must(await this.client.from('profiles').upsert({ user_id: owner, details, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }));
-          this.note({ base: details });
-        }
-      } catch (e) { return why(e); }
+    const without = () => { const now = this.getState(); return { ...now, gigs: now.gigs.filter((g) => gigId(g) !== id) }; };
+    if (!this.meta.owner) {
+      const next = without();
+      this.setState(next.gigs.length ? next : { ...next, progress: {}, forecast: undefined });
+      return 'ok';
     }
+    const phase = await this.#sync();
+    if (phase !== 'synced') return phase;
+    try { must(await this.client.from('gigs').delete().eq('id', id)); } catch (e) { return isOffline(e) ? 'unsure' : 'error'; }
     this.setState(without());
+    await this.#sync(); // sees it is gone and tidies up; if the signal drops here, the next sync does it
     return 'ok';
   }
 

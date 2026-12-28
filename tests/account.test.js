@@ -21,15 +21,17 @@ function cloud() {
   c.auth.signOut = async (a) => { c.calls.push(['out', a]); c.user = null; return { error: null }; };
   c.rpc = async (name) => { c.calls.push(['rpc', name]); return { error: c.down ? net : null }; };
   c.from = (table) => ({
-    delete: () => ({ eq: async (_, id) => { c.calls.push(['delete', id]); if (c.down) return { error: net }; mine().delete(id); return { error: null }; } }),
+    delete: () => ({ eq: async (_, id) => { c.calls.push(['delete', id]); if (c.down) return { error: net }; mine().delete(id); if (c.lost) { c.down = true; return { error: net }; } return { error: null }; } }),
     select: () => {
-      const q = { order: () => q, range: async (a, b) => { await c.during?.(); return c.down ? { data: null, error: net } : { data: [...mine().values()].sort((x, y) => (x.played_at < y.played_at ? -1 : 1)).slice(a, b + 1), error: null }; },
+      let after = '';
+      const q = { order: () => q, gt: (_, id) => { after = id; return q; }, limit: async (n) => { await c.during?.(); return c.down ? { data: null, error: net } : { data: [...mine().values()].filter((r) => r.id > after).sort((x, y) => (x.id < y.id ? -1 : 1)).slice(0, n), error: null }; },
         maybeSingle: async () => (c.down ? { data: null, error: net } : { data: c.profiles[c.user] ? shuffled(c.profiles[c.user]) : null, error: null }) };
       return q;
     },
     upsert: async (rows, opts) => {
       c.calls.push([table, opts]);
       if (c.down) return { error: net };
+      if (table === 'profiles' && c.noProfile) return { error: net };
       if (table === 'profiles') { c.profiles[c.user] = structuredClone(rows); return { error: null }; }
       if (rows.some((r) => r.id === c.bad)) return { error: { code: '23514', message: 'check' } };
       for (const r of rows) if (!mine().has(r.id)) mine().set(r.id, structuredClone(r));
@@ -204,4 +206,36 @@ test('deleting the only record also resets the targets, on every device', async 
   await one.account.remove(one.state.gigs[0]);
   await two.account.sync(); await one.account.sync();
   for (const p of [one, two]) { assert.deepEqual(p.state.progress, {}); assert.equal(p.state.forecast, undefined); assert.equal(p.state.mild, true); }
+});
+test('deleting on a phone that is out of date never touches newer gigs, targets or settings', async () => {
+  const c = cloud(), a = phone(c, { gigs: [gig(1)], progress: { clam: { reps: 10, kg: 0 } } }), b = phone(c); await a.login(); await b.login();
+  b.state = { ...b.state, gigs: [...b.state.gigs, gig(2)], progress: { clam: { reps: 15, kg: 0 } }, prefs: { ...b.state.prefs, minutes: 25 } };
+  await b.account.sync();
+  assert.equal(await a.account.remove(a.state.gigs[0]), 'ok');
+  await b.account.sync();
+  for (const p of [a, b]) { assert.deepEqual(p.state.gigs.map((g) => g.seed), [2]); assert.equal(p.state.progress.clam.reps, 15); assert.equal(p.state.prefs.minutes, 25); }
+});
+test('a gig that went up before the settings failed can still be deleted elsewhere', async () => {
+  const c = cloud(), a = phone(c), b = phone(c); await a.login(); await b.login();
+  a.state = { ...a.state, gigs: [gig(1)], mild: true };
+  c.noProfile = true; await a.account.sync(); c.noProfile = false;
+  await b.account.sync(); assert.equal(await b.account.remove(b.state.gigs[0]), 'ok');
+  await a.account.sync();
+  assert.equal(a.state.gigs.length, 0);
+  assert.equal(c.gigs.a.size, 0);
+});
+test('signal lost at the worst moment: it says so, and sorts itself out later', async () => {
+  const c = cloud(), p = phone(c, { gigs: [gig(1)], progress: { clam: { reps: 14, kg: 0 } } }); await p.login();
+  c.lost = true;
+  assert.equal(await p.account.remove(p.state.gigs[0]), 'unsure');
+  assert.equal(p.state.gigs.length, 1);
+  c.lost = c.down = false; await p.account.sync();
+  assert.equal(p.state.gigs.length, 0);
+  assert.deepEqual(p.state.progress, {});
+});
+test('an expired login during a delete shows the way back in', async () => {
+  const c = cloud(), p = phone(c, { gigs: [gig(1)] }); await p.login();
+  c.user = null;
+  assert.equal(await p.account.remove(p.state.gigs[0]), 'signin');
+  assert.equal(p.account.status().phase, 'signin');
 });

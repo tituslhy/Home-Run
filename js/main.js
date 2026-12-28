@@ -286,6 +286,7 @@ const DROP = {
   ok: 'Deleted, along with the heat it added.',
   offline: 'No signal, so nothing was deleted. Try again when you\'re back online.',
   signin: 'Log in again first, in Backstage. Nothing was deleted.',
+  unsure: 'The signal dropped halfway, so I can\'t tell if that worked. It will sort itself out when you\'re back online.',
 };
 async function dropRecord(r) {
   const last = state.gigs.length === 1;
