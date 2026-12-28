@@ -36,12 +36,22 @@ must round to the minutes chosen.
 | 8+8+8+8 | 32 | 12.0 | 0.0 | 6.2 | 5.9 | 9.4 |
 | 15+15 | 30 | 7.9 | 6.1 | 6.1 | 7.2 | 6.0 |
 
-- 8-minute gigs alternate: hip, pull, core, then quad, push, core. An angry knee still swaps leg work.
+- Every gig is full body: legs, pull, push and core, even at 8 minutes. On 8s the leg job switches
+  between hip/hamstring and quad. 15 and 25 do both. An angry knee still swaps leg work.
 - Two gigs is a good week. About 30 minutes is a full one: four 8s, two 15s, or a mix.
 - The app suggests one length for today from the minutes done and days left since Monday. It is a
   small "good pick today" tag on that button plus one short line in the existing welcome text.
 - It never changes the choice, never says "behind", and after a full week says the rest is encore.
 - An angry knee or a gig already done today always suggests 8.
+
+**Exercises by place.**
+- Living room: bodyweight only. Push-up, sofa push-up, pike push-up, bridge, clamshell, side leg
+  lift, box squat, shallow wall sit, straight leg raise, superman, floor pulldown, wall angel, dead
+  bug, plank. The backpack row goes. The easier push-up is hands raised, never kneeling.
+- Gym: free weights (deadlift, one-arm row, bench press, goblet box squat, carry), the bike, and one
+  machine for lat pulldown, shoulder press, hamstring curl and quad extension. The cable row goes.
+- Quad extension only on good knee days, and only from 90 to 45 degrees of bend. Squats stay above 45.
+  https://pmc.ncbi.nlm.nih.gov/articles/PMC5095937
 
 **Finish.** Shows the heat added and one true "first time / today" line per best improvement.
 Needs reps and weight saved per move from now on; older gigs load without them. No improvement
@@ -64,7 +74,7 @@ No new button or panel. Without a tap, home looks the same.
   or beaten. Otherwise the forecast quietly moves on.
 
 ## Checks
-Unit tests: plan length, heat, venue change, 8-minute rotation covers all five jobs in two gigs,
+Unit tests: plan length, heat, venue change, every gig is full body, two 8s cover all five jobs,
 suggestions for each case, old saves load, the forecast
 is repeatable and never changes saved progress. Then full gigs in a browser on phone and desktop sizes.
 
