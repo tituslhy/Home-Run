@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { byId } from '../js/moves.js';
 import { makePlan } from '../js/plan.js';
-import { forecast, heatOf, proof, room, suggest } from '../js/progress.js';
+import { cameTrue, forecast, heatOf, proof, room, suggest } from '../js/progress.js';
 import { Session } from '../js/session.js';
 
 const MON = new Date(2026, 11, 28, 9), day = (n, h = 9) => new Date(2026, 11, 28 + n, h);
@@ -93,4 +93,22 @@ test('a session remembers the best set of each move', () => {
   for (let i = 0; i < 2000 && s.step.type !== 'done'; i++) { s.tick(); s.ready(); }
   for (const it of s.plan.items) assert.deepEqual(s.best[it.id], { reps: it.reps, kg: it.kg });
   assert.ok(byId[s.plan.items[0].id]);
+});
+
+test('everything the app loads is packed for offline', async () => {
+  const { readFileSync, readdirSync, existsSync } = await import('node:fs');
+  const root = new URL('../', import.meta.url);
+  const files = [...readFileSync(new URL('sw.js', root), 'utf8').matchAll(/'([\w./-]+\.\w+)'/g)].map((m) => m[1]);
+  for (const f of files) assert.ok(existsSync(new URL(f, root)), f);
+  for (const f of readdirSync(new URL('js/', root))) assert.ok(files.includes(`js/${f}`), f);
+});
+
+test('a forecast speaks up when it came true, waits its turn, and otherwise says nothing', () => {
+  const f = { made: day(-28).toISOString(), date: MON.toISOString(), reps: 100 };
+  const two = [gig(day(-20)), gig(MON)]; // 120 reps
+  assert.deepEqual(cameTrue(f, two, MON), { due: true, reps: 120 });
+  assert.deepEqual(cameTrue(f, two, day(-1)), { due: false, reps: 0 });
+  assert.deepEqual(cameTrue({ ...f, reps: 500 }, two, MON), { due: true, reps: 0 });
+  assert.deepEqual(cameTrue(f, [gig(day(-20)), gig(day(30))], day(30)), { due: true, reps: 0 }); // late reps don't count
+  for (const bad of [undefined, null, 'x', {}, { ...f, made: 'x' }, { ...f, date: 'x' }, { ...f, made: day(9).toISOString() }]) assert.deepEqual(cameTrue(bad, two, MON), { due: true, reps: 0 });
 });

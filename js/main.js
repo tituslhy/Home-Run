@@ -1,12 +1,13 @@
 import { byId } from './moves.js';
-import { adapt, makePlan, seconds, swapFor, target } from './plan.js';
+import { adapt, makePlan, swapFor, target } from './plan.js';
+import { cameTrue, forecast, proof, room, suggest } from './progress.js';
 import { BAND, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
-import { BIG, breath, C, DAD, drum, ease, exercise, guitar, LITTLE, person, poseFor } from './draw.js';
+import { BIG, breath, C, DAD, exercise, guitar, LITTLE, person } from './draw.js';
 import { Coach } from './coach.js';
 import { cover } from './cover.js';
 import * as copy from './copy.js';
-import { clean, daysSince, load, save, thisWeek } from './store.js';
+import { clean, load, save } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -58,25 +59,41 @@ function crowd(g, w, h, t, hype, color, size = 1) {
 }
 
 // -- the poster ------------------------------------------------------------------------------------
-const rock = (t) => {
-  const b = Math.abs(Math.sin(t * Math.PI)) * 2, s = Math.sin(t * Math.PI * 2) * 3;
-  return { hip: [0, -39 + b], neck: [-3, -69 + b], head: [-3, -83 + b], fa: [-13, -2], fb: [15, -2], ha: [31, -56 + b], hb: [11 + s * 0.4, -44 + b + s] };
-};
+const SKY = ['#2b1a66', '#6a2c8f', '#c93a7c', '#ff6b5e', '#ff9a3d'], RAY = ['#38237c', '#7f38a3', '#dd5090', '#ff8272', '#ffb052'];
+const SUN = ['#ff7a59', '#ff8f4f', '#ffae3b', '#ffcb2e', '#ffe45c'], STAGE = ['#432064', '#7b2d70', '#c2496a'];
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const ramp = (list, k) => { const n = (list.length - 1) * Math.min(0.9999, Math.max(0, k)), i = Math.floor(n), a = rgb(list[i]), b = rgb(list[i + 1]); return `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * (n - i)))})`; };
+const warmth = (r) => { const k = (r.degrees - 20) / 80; return r.venue ? 0.3 + 0.7 * k : k; }; // a new room never looks cold
+let glow = null, aim = 0; // how hot the picture is, and how hot it is heading
+
 function drawPoster(t) {
   const [g, w, h] = fit($('poster'));
-  const s = Math.min(h / 214, w / 215), x = w / 2 - 4 * s, y = h - 27 * s;
-  rays(g, w / 2, h * 0.66, Math.hypot(w, h), 16, t * 0.02, '#ff89a5');
-  g.fillStyle = C.yellow; g.beginPath(); g.arc(w / 2, h * 0.68, h * 0.35, 0, 7); g.fill();
-  const hop = Math.abs(Math.sin(t * Math.PI)) * 4;
-  const k = Math.sin(t * Math.PI * 2);
-  person(g, x - 62 * s, y - hop * s, s * 1.35, { hip: [0, -39], neck: [1, -69], head: [3, -86], fa: [-6, -2], fb: [8, -2], ha: [20, -86 + k * 4], hb: [-22, -88 - k * 4] }, BIG, { t });
-  drum(g, x + 70 * s, y, s * 0.8);
-  person(g, x + 88 * s, y + 1, s * 1.35, { hip: [0, -39], neck: [2, -68], head: [4, -87], fa: [-6, -2], fb: [6, -2], ha: [26, -52 - Math.max(0, k) * 22], hb: [28, -52 - Math.max(0, -k) * 22] }, LITTLE, { flip: true, t });
-  const p = rock(t);
-  person(g, x, y, s * 1.42, p, DAD, { t });
-  guitar(g, x + 9 * s, y - 60 * s + Math.abs(Math.sin(t * Math.PI)) * 2.8 * s, s * 1.3, -0.42);
-  g.strokeStyle = C.ink; g.lineWidth = 13; g.lineCap = 'round';
-  crowd(g, w, h, t, 1, C.ink);
+  if (!w) return;
+  glow = glow === null || still.matches ? aim : glow + (aim - glow) * 0.05;
+  const k = glow, panel = $('heat').offsetHeight, fl = h - panel - 42;
+  const s = Math.max(0.4, Math.min(w / 222, (fl - 72) / 146, 2.6)), cx = w / 2 - 6 * s, sy = fl - (34 + 52 * k) * s;
+  g.fillStyle = ramp(SKY, k); g.fillRect(0, 0, w, h);
+  rays(g, cx, sy, Math.hypot(w, h), 16, t * 0.03, ramp(RAY, k));
+  const disc = (r, a) => { g.globalAlpha = a; g.fillStyle = ramp(SUN, k); g.beginPath(); g.arc(cx, sy, r * s, 0, 7); g.fill(); g.globalAlpha = 1; };
+  disc(74 + 22 * k, 0.28); disc(58 + 20 * k, 1);
+  for (let i = 0; i < 6 + 44 * k; i++) { // sparks
+    const q = (t * (0.05 + 0.09 * ((i * 0.37) % 1)) + i * 0.29) % 1;
+    g.globalAlpha = (1 - q) * 0.9; g.fillStyle = i % 3 ? C.yellow : C.white;
+    g.beginPath(); g.arc(((i * 0.618) % 1) * w + Math.sin(t + i) * 6, fl - q * fl * 0.95, 1.4 + (i % 3) * 0.9, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+  g.fillStyle = ramp(STAGE, k); g.fillRect(0, fl - 2, w, h);
+  const b = Math.abs(Math.sin(t * Math.PI * 0.9)) * 1.6, m = Math.sin(t * Math.PI * 1.8), D = s * 1.5, X = cx + 2 * s;
+  person(g, cx - 66 * s, fl, s * 2.06, { hip: [0, -39], neck: [2, -69], head: [3, -86], fa: [-7, -2], fb: [8, -2], ha: [-12, -46], ea: 1, hb: [17, -101 - m * 3], eb: 1 }, BIG, { t });
+  person(g, cx + 68 * s, fl, s * 2.02, { hip: [0, -39], neck: [2, -68], head: [3, -87], fa: [-6, -2], fb: [7, -2], ha: [20, -94 + m * 3], hb: [-16, -95 - m * 3], eb: 1 }, LITTLE, { flip: true, t });
+  guitar(g, X + 45 * D, fl - (122 - b) * D, D * 0.9, Math.PI - 0.9 + m * 0.03);
+  person(g, X, fl, D, { hip: [0, -39 + b], neck: [1, -70 + b], head: [1.6, -85 + b], fa: [-15, -2], fb: [16, -2], ha: [-14, -44 + b], ea: 1, hb: [23, -95 + b], eb: 1 }, DAD, { t });
+  g.fillStyle = g.strokeStyle = '#170720'; g.lineWidth = 5; g.lineCap = 'round';
+  for (let i = 0, n = Math.round((5 + k * 46) * Math.max(1, w / 420)); i < n; i++) { // the crowd grows with you
+    const x = ((i * 0.618 + 0.07) % 1) * w, z = 8 + (i % 4), y = fl + 24 + ((i * 7) % 14) - Math.abs(Math.sin(t * 2 + i * 1.7)) * 5 * (0.3 + k);
+    g.beginPath(); g.arc(x, y, z, 0, 7); g.fill(); g.beginPath(); g.roundRect(x - z * 1.4, y + z * 0.7, z * 2.8, 200, 8); g.fill();
+    if (i % 3 !== 1) { g.beginPath(); g.moveTo(x + z, y + z); g.lineTo(x + z + 3 + Math.sin(t * 2 + i) * 3, y - z - 9 - 6 * k); g.stroke(); }
+  }
 }
 
 // -- home --------------------------------------------------------------------------------------------
@@ -89,14 +106,20 @@ const KNEE_NOTE = ['', 'Keeping it gentle: no squats today.', 'Arms, core and ea
 const label = (m) => (plan.place === 'girls' && m.kids) || m.name;
 const amount = (m, it) => (m.hold ? `${Math.round((it.reps * 240) / plan.bpm / 5) * 5} sec` : `${it.reps} reps`) + (it.kg ? `, ${it.kg} kg` : '');
 
+const shown = (degrees) => Math.floor(degrees + 0.05); // 99.6 is not boiling yet
+const span = (r) => `${Math.max(3, (r.degrees - 20) / 0.8)}%`;
+const feat = (m, x, bpm) => (m.hold ? `${Math.round((x.reps * 240) / bpm / 5) * 5} seconds` : `${x.reps} reps`) + (x.kg ? ` at ${x.kg} kg` : '');
+
 function newPlan() {
   plan = makePlan({ ...state.prefs, knee, progress: state.progress, gigs: state.gigs, seed: Math.floor(Math.random() * 1e6) });
 }
 function renderPicks() {
   const now = { ...state.prefs, knee };
+  const tip = suggest({ gigs: state.gigs, knee, place: state.prefs.place });
+  $('why').textContent = tip.why;
   for (const [key, options] of Object.entries(PICKS)) {
-    const shown = options.filter(([v]) => !(key === 'minutes' && v === 25 && state.prefs.place === 'girls'));
-    $(key).innerHTML = shown.map(([v, text]) => `<label><input type="radio" name="${key}" id="${key}-${v}" value="${v}" ${String(now[key]) === String(v) ? 'checked' : ''}>${text}</label>`).join('');
+    const offered = options.filter(([v]) => !(key === 'minutes' && v === 25 && state.prefs.place === 'girls'));
+    $(key).innerHTML = offered.map(([v, text]) => `<label><input type="radio" name="${key}" id="${key}-${v}" value="${v}" ${String(now[key]) === String(v) ? 'checked' : ''}><span>${text}${key === 'minutes' && v === tip.minutes ? '<small class="tag">good pick</small>' : ''}</span></label>`).join('');
   }
   $('kneenote').textContent = KNEE_NOTE[knee];
 }
@@ -105,21 +128,41 @@ function renderList() {
     const m = byId[it.id];
     return `<li><canvas data-id="${it.id}"></canvas><span><b>${esc(label(m))}</b><small>${it.sets} &times; ${amount(m, it)}</small></span>${swapFor(plan, i) ? `<button class="quiet" data-swap="${i}" aria-label="Swap ${esc(label(m))}">Swap</button>` : ''}</li>`;
   }).join('');
-  $('play').textContent = `Start the gig (${Math.round(seconds(plan) / 60)} min)`;
   drawThumbs(0);
 }
 function drawThumbs(t) {
+  if (!$('setlist').open) return;
   for (const cv of $('list').querySelectorAll('canvas')) {
     const [g, w, h] = fit(cv);
     exercise(g, w / 2, h - 5, 0.48, byId[cv.dataset.id], (t * 1.5) % 4, t * 1.5, { t, props: false });
   }
 }
+const climb = (m, { from, to }) => (to.kg > from.kg ? `${from.kg} \u2192 ${to.kg} kg` : m.hold ? `${feat(m, { reps: from.reps }, 94)} \u2192 ${feat(m, { reps: to.reps }, 94)}` : `${from.reps} \u2192 ${to.reps} reps`);
+let future = false; // is the poster showing four weeks from now?
+function renderHeat() {
+  const now = room(state.gigs), f = future && forecast({ prefs: state.prefs, knee, progress: state.progress, gigs: state.gigs, seed: state.gigs.length + 1 });
+  const r = f ? f.room : now, m = f?.best && byId[f.best.id];
+  aim = warmth(r);
+  $('deg').textContent = `${shown(r.degrees)}\u00b0`;
+  $('venue').textContent = r.name;
+  $('gauge').style.width = span(r);
+  $('mood').innerHTML = (f ? [
+    `${new Date(f.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}, at ${f.perWeek} gigs a week: about ${(Math.round(f.reps / 50) * 50).toLocaleString()} reps.`,
+    m && `On track for: ${label(m)}, ${climb(m, f.best)}.`,
+    f.body,
+  ].filter(Boolean) : [copy.say(copy.mood(r))]).map((x) => `<span>${esc(x)}</span>`).join('');
+  $('peek').textContent = f ? 'Back to today' : 'See four weeks from now';
+  $('heat').setAttribute('aria-expanded', !!f);
+  $('home').classList.toggle('later', !!f);
+  if (still.matches) drawPoster(0);
+}
+$('heat').onclick = () => { future = !future; renderHeat(); };
+
 function renderShelf() {
-  const n = state.gigs.length, next = copy.nextFame(n);
-  $('fame').textContent = copy.fame(n)[1];
-  $('welcome').textContent = copy.say(copy.welcome(n, n ? daysSince(state.gigs.at(-1).date) : 0, thisWeek(state.gigs)));
+  const n = state.gigs.length, { soldOut, name } = room(state.gigs);
+  $('shelfbtn').textContent = n ? `Records (${n})` : 'Records';
   $('shelfnote').textContent = !n ? 'Empty, for now. Every workout you finish becomes a record here.'
-    : `${copy.fame(n)[2]}${next ? ` ${next[0] - n} more ${next[0] - n === 1 ? 'gig' : 'gigs'} to "${next[1]}".` : ''}`;
+    : soldOut.length ? `Sold out for good: ${soldOut.join(', ')}. Now playing: ${name}.` : `Now playing: ${name}. It never cools down between gigs.`;
   $('records').innerHTML = [...state.gigs].reverse().map((r) => `<button data-play="${r.seed}" aria-label="Play ${esc(r.title)}">${cover(r.seed)}<b>${esc(r.title)}</b><small>${esc(new Date(r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}, ${Number(r.reps) || 0} reps</small></button>`).join('');
   const sum = (k) => state.gigs.reduce((t, r) => t + (Number(r[k]) || 0), 0);
   $('stats').innerHTML = n ? [[n, n === 1 ? 'gig' : 'gigs'], [sum('reps').toLocaleString(), 'reps'], [Math.round(sum('seconds') / 60).toLocaleString(), 'min on stage']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') : '';
@@ -131,7 +174,7 @@ function renderSettings() {
   $('little').value = state.names.little;
   $('backup').value = JSON.stringify(state);
 }
-function renderHome() { newPlan(); renderPicks(); renderList(); renderShelf(); renderSettings(); }
+function renderHome() { newPlan(); renderPicks(); renderList(); renderHeat(); renderShelf(); renderSettings(); }
 const keep = () => { save(state); copy.configure(state); $('backup').value = JSON.stringify(state); };
 
 $('picks').addEventListener('submit', (e) => e.preventDefault());
@@ -139,7 +182,7 @@ $('picks').addEventListener('change', ({ target: { name, value } }) => {
   if (name === 'knee') knee = +value;
   else state.prefs[name] = name === 'minutes' ? +value : value;
   if (state.prefs.place === 'girls' && state.prefs.minutes > 15) state.prefs.minutes = 15;
-  keep(); newPlan(); renderPicks(); renderList();
+  keep(); newPlan(); renderPicks(); renderList(); renderHeat();
   $(`${name}-${value}`)?.focus();
 });
 $('shuffle').onclick = () => { newPlan(); renderList(); };
@@ -151,7 +194,7 @@ $('list').onclick = (e) => {
   renderList();
   $('list').querySelector(`[data-swap="${i}"]`)?.focus();
 };
-for (const id of ['voice', 'mild']) $(id).onchange = (e) => { state[id] = e.target.checked; keep(); renderShelf(); };
+for (const id of ['voice', 'mild']) $(id).onchange = (e) => { state[id] = e.target.checked; keep(); renderHeat(); };
 for (const id of ['big', 'little']) $(id).onchange = (e) => { state.names[id] = e.target.value.trim() || { big: 'Big One', little: 'Little One' }[id]; e.target.value = state.names[id]; keep(); };
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('backup').value); $('settingsnote').textContent = 'Copied.'; } catch { $('backup').select(); $('settingsnote').textContent = 'Couldn\'t copy by itself. The text is selected, copy it by hand.'; }
@@ -164,6 +207,11 @@ $('restore').onclick = () => {
   keep(); renderHome();
   $('settingsnote').textContent = `Restored. ${state.gigs.length} records on the shelf.`;
 };
+
+// -- panels: one thing at a time ---
+for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => { $(b.dataset.open).showModal(); $(b.dataset.open).scrollTop = 0; drawThumbs(0); };
+for (const d of document.querySelectorAll('dialog')) d.onclick = (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); };
+$('shelf').onclose = () => stopDeck();
 
 // -- playing a record ----------------------------------------------------------------------------------
 let deck = null;
@@ -427,6 +475,14 @@ function endShow() {
 // -- the encore --------------------------------------------------------------------------------------------
 let record = null;
 let confetti = [];
+/** Four weeks later: say so if the forecast came true, then look ahead again. */
+function checkForecast() {
+  const f = state.forecast, { due, reps } = cameTrue(f, state.gigs);
+  if (!due) return '';
+  const { made, date, reps: next } = forecast({ prefs: state.prefs, progress: state.progress, gigs: state.gigs });
+  state.forecast = { made, date, reps: next };
+  return reps ? `Your four-week forecast said ${f.reps.toLocaleString()} reps. You did ${reps.toLocaleString()}.` : '';
+}
 function finish() {
   const s = gig.session, done = Object.keys(s.done);
   const layers = s.layers.length ? s.layers : ['drums'];
@@ -436,12 +492,15 @@ function finish() {
   const used = new Set(state.gigs.map((g) => g.title));
   const titles = copy.SONGS[best] || ['Untitled Dad Jam'];
   const title = copy.say(titles.find((x) => !used.has(x)) || any(titles) + any(copy.REMIX), mildNow());
-  const before = copy.fame(state.gigs.length)[1];
+  const before = room(state.gigs);
   record = {
     date: new Date().toISOString(), title, seed: plan.seed, bpm: plan.bpm, layers, moves: done, reps: s.reps,
     seconds: Math.round((Date.now() - gig.began) / 1000), place: plan.place, knee: plan.knee,
+    minutes: plan.minutes, best: s.best, feels: done.map((id) => gig.feels[id]).filter(Boolean),
   };
+  const better = proof(state.gigs, record);
   state.gigs.push(record);
+  const news = checkForecast();
   keep();
   const kept = save(state);
   endShow();
@@ -450,8 +509,16 @@ function finish() {
   $('sleeve').innerHTML = cover(record.seed);
   $('song').textContent = title;
   $('credits').textContent = `${record.reps} reps, ${Math.max(1, Math.round(record.seconds / 60))} min, ${layers.length} instruments. All of them you.${kept ? '' : ' (This browser wouldn\'t save it, sorry.)'}`;
-  const now = copy.fame(state.gigs.length);
-  $('promo').textContent = now[1] !== before ? `New status: ${now[1]}. ${now[2]}` : '';
+  const after = room(state.gigs), boiled = after.venue > before.venue;
+  const [from, to] = [shown(before.degrees), boiled ? 100 : shown(after.degrees)];
+  $('heatup').firstElementChild.textContent = from === to ? `${to}\u00b0 and rising` : `${from}\u00b0 \u2192 ${to}\u00b0`;
+  const bar = $('heatup').querySelector('i');
+  bar.style.width = span(before);
+  requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = boiled ? '100%' : span(after); }));
+  const m = better && byId[better.id], first = better && state.gigs.find((g) => g.best?.[better.id]);
+  const was = m && feat(m, better.from, first.bpm), is = m && feat(m, better.to, record.bpm);
+  $('proof').textContent = m && was !== is ? `${label(m)}. First time: ${was}. Today: ${is}.` : '';
+  $('promo').textContent = [boiled && `Boiling! ${before.name}: sold out for good. Next stop: ${after.name}.`, news].filter(Boolean).join(' ');
   $('keep').hidden = embedded;
   confetti = [];
   if (!still.matches) for (let i = 0; i < 130; i++) confetti.push({ x: Math.random(), y: -Math.random() * 0.9, vx: 0, vy: 0.12, c: any([C.pink, C.ink, C.teal, C.white]), life: 6, s: 6 + Math.random() * 8 });
@@ -459,7 +526,7 @@ function finish() {
   navigator.storage?.persist?.().catch(() => {});
 }
 $('listen').onclick = async () => { if (await playRecord(record)) $('listen').textContent = 'Stop'; };
-$('home2').onclick = () => { stopDeck(); go('home'); renderHome(); };
+$('home2').onclick = () => { stopDeck(); future = false; go('home'); renderHome(); };
 $('keep').onclick = async (e) => {
   const b = e.target;
   b.disabled = true;

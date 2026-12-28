@@ -11,9 +11,9 @@ export const between = (a, b, k) => {
   return o;
 };
 
-export const DAD = { size: 1, shirt: C.yellow, legs: C.blue, trim: C.pink, head: 12, belly: 1, sleeve: true, band: true };
-export const BIG = { size: 0.64, shirt: C.teal, legs: '#7a4fc9', trim: C.yellow, head: 15.5, belly: 0.1, dress: true, tails: true };
-export const LITTLE = { size: 0.5, shirt: C.white, legs: C.pink, trim: C.pink, head: 18, belly: 0.4, dress: true, tails: true };
+export const DAD = { size: 1, shirt: C.white, legs: C.blue, trim: C.pink, head: 10.8, hero: true, sleeve: true, band: true };
+export const BIG = { size: 0.64, shirt: C.teal, legs: '#7a4fc9', trim: C.yellow, head: 15.5, dress: true, tails: true };
+export const LITTLE = { size: 0.5, shirt: C.pink, legs: C.yellow, trim: C.white, head: 18, dress: true, tails: true };
 
 function fold(a, b, l1, l2, sign) { // where the knee or elbow goes
   const dx = b[0] - a[0], dy = b[1] - a[1];
@@ -39,24 +39,30 @@ export function person(g, x, y, scale, pose, who = DAD, { flip = false, t = 0, s
   const shoulder = go(neck, -5, 0);
   const dark = (c) => ({ [C.skin]: '#d99f79', [who.legs]: shade(who.legs, 0.72) }[c] || c);
 
+  const big = who.hero;
   const leg = (foot, c, forced, near) => {
     const knee = forced || fold(hip, [foot[0], foot[1] - 2], 20, 20, 1);
-    line(c, 11.5, hip, knee, [foot[0], foot[1] - 2]);
-    if (near && who.sleeve) { const m = lerp(knee, hip, 0.25), n = lerp(knee, foot, 0.25); line(C.teal, 13, m, knee, n); }
+    if (big) line(c, 12.5, hip, lerp(hip, knee, 0.6));
+    line(c, big ? 10.5 : 11.5, hip, knee, [foot[0], foot[1] - 2]);
+    if (near && who.sleeve) { const m = lerp(knee, hip, 0.25), n = lerp(knee, foot, 0.25); line(C.teal, 12.5, m, knee, n); }
     line(C.white, 7, [foot[0] - 1, foot[1] - 1], [foot[0] + 7, foot[1] - 1]);
   };
   const arm = (hand, near) => {
-    const elbow = fold(shoulder, hand, 17, 17, pose.elbow || -1);
-    line(near ? C.skin : dark(C.skin), 7, shoulder, elbow, hand);
-    line(near ? who.shirt : shade(who.shirt, 0.8), 10.5, shoulder, lerp(shoulder, elbow, 0.65));
-    dot(near ? C.skin : dark(C.skin), 4.6, hand);
+    const elbow = fold(shoulder, hand, 17, 17, (near ? pose.eb : pose.ea) || pose.elbow || -1);
+    const skin = near ? C.skin : dark(C.skin);
+    line(skin, 7.5, shoulder, elbow, hand);
+    if (big) line(skin, 9.5, lerp(shoulder, elbow, 0.45), lerp(shoulder, elbow, 0.8));
+    line(near ? who.shirt : shade(who.shirt, 0.85), big ? 13 : 10.5, shoulder, lerp(shoulder, elbow, big ? 0.5 : 0.65));
+    dot(skin, big ? 5.2 : 4.6, hand);
   };
 
   arm(pose.ha, false);
   leg(pose.fa, dark(who.legs), pose.ka, false);
   leg(pose.fb, who.legs, pose.kb, true);
-  line(who.shirt, 21, go(hip, 2, 0), go(neck, -5, 0));
-  dot(who.shirt, 11 + 4 * who.belly, go(hip, 11, 7 * who.belly));
+  if (big) { // broad at the top, narrow at the hips, from the very first day
+    line(C.skin, 8.5, go(neck, -3, 0), lerp(neck, head, 0.6));
+    poly(who.shirt, go(neck, 0, -6), go(neck, -1, 5), go(neck, -6, 11), go(neck, -14, 12.5), go(hip, 9, 7.5), go(hip, -1, 7.5), go(hip, -1, -7), go(hip, 9, -7), go(neck, -14, -11.5), go(neck, -6, -11));
+  } else line(who.shirt, 20, go(hip, 2, 0), go(neck, -5, 0));
   if (who.dress) poly(who.shirt, go(hip, 13, -9), go(hip, 13, 9), go(hip, -9, 16), go(hip, -9, -16));
 
   // head, tilted along the neck
@@ -71,8 +77,12 @@ export function person(g, x, y, scale, pose, who = DAD, { flip = false, t = 0, s
   });
   if (who.tails) dot(C.hair, R * 0.5, at(-1.25, 0.1 - 0.25 * Math.sin(t * 9)));
   dot(C.skin, R, head);
-  poly(C.hair, ...arc(38, 268, 1.07), at(0.05, 0.3));
-  if (who.band) poly(who.trim, at(0.98, 0.32), at(0.9, 0.62), at(-0.98, 0.5), at(-1.08, 0.14));
+  if (big) poly('#6b4338', ...arc(-20, -125, 1.05), at(-0.35, -0.3), at(0.25, -0.42), at(0.7, -0.2)); // beard
+  poly(C.hair, ...arc(38, big ? 232 : 268, 1.07), at(big ? -0.25 : 0.05, 0.3));
+  if (who.band) {
+    poly(who.trim, at(0.98, 0.32), at(0.9, 0.62), at(-0.98, 0.5), at(-1.08, 0.14));
+    if (up[1] < -0.6) line(who.trim, 3, at(-1.02, 0.32), at(-1.6, 0.1 + 0.12 * Math.sin(t * 5)), at(-2.1, 0.25 + 0.2 * Math.sin(t * 5 + 1)));
+  }
   if (who.tails) dot(who.trim, R * 0.24, at(-0.95, 0.35));
 
   g.save();
@@ -85,7 +95,7 @@ export function person(g, x, y, scale, pose, who = DAD, { flip = false, t = 0, s
     g.beginPath();
     if (q.r) { g.arc(q.p[0], q.p[1], q.r + extra, 0, TAU); g.fill(); return; }
     q.p.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)));
-    if (q.fill) { g.closePath(); g.fill(); if (extra) { g.lineWidth = extra * 2; g.stroke(); } return; }
+    if (q.fill) { g.closePath(); g.fill(); g.lineWidth = extra * 2 + (big ? 3 : 0); if (g.lineWidth && (extra || big)) g.stroke(); return; }
     g.lineWidth = q.w + extra * 2;
     g.stroke();
   };
@@ -97,7 +107,8 @@ export function person(g, x, y, scale, pose, who = DAD, { flip = false, t = 0, s
   g.beginPath(); g.arc(...at(0.5, 0.02), 1.5, 0, TAU); g.fill();
   g.fillStyle = 'rgba(255,90,110,.45)';
   g.beginPath(); g.arc(...at(0.42, -0.42), 2.4, 0, TAU); g.fill();
-  g.strokeStyle = C.ink; g.lineWidth = 1.5;
+  if (big) { g.strokeStyle = C.ink; g.lineWidth = 1.7; g.beginPath(); g.moveTo(...at(0.3, 0.27)); g.lineTo(...at(0.72, 0.27)); g.stroke(); }
+  g.strokeStyle = big ? C.white : C.ink; g.lineWidth = 1.6;
   g.beginPath(); g.moveTo(...at(0.62, -0.42)); g.quadraticCurveTo(...at(0.8, smile ? -0.62 : -0.35), ...at(0.92, -0.32)); g.stroke();
   if (sweat > 0) {
     g.fillStyle = '#8fe3ff';
@@ -128,9 +139,11 @@ const BACK = {
   box: (g) => { box(g, '#8f4fb8', -34, -23, 24, 24); box(g, '#b06fdb', -34, -23, 24, 6); },
   bench: (g) => { box(g, '#8f4fb8', 22, -24, 44, 8); stroke(g, '#6b3490', 5, [28, -16], [28, 0]); stroke(g, '#6b3490', 5, [60, -16], [60, 0]); },
   wall: (g) => box(g, '#8f4fb8', 42, -112, 14, 114, 2),
-  bag: (g) => { box(g, '#8f4fb8', 18, -25, 32, 7); stroke(g, '#6b3490', 4, [22, -20], [22, 0]); stroke(g, '#6b3490', 4, [46, -20], [46, 0]); stroke(g, '#6b3490', 4, [48, -24], [50, -56]); },
-  press: (g) => { box(g, '#8f4fb8', -14, -16, 28, 8); stroke(g, '#6b3490', 6, [0, -8], [0, 0]); stroke(g, '#8f4fb8', 8, [-14, -16], [-17, -50]); },
-  cable: (g, p) => { box(g, '#8f4fb8', -28, -7, 40, 7); box(g, '#6b3490', 34, -62, 16, 63); box(g, '#8f4fb8', 28, -22, 7, 20); for (let i = 0; i < 5; i++) box(g, C.ink, 37, -20 + i * 4 - (24 - p.hb[0]) * 0.7, 10, 3, 1); stroke(g, C.white, 1.5, [36, -34], p.hb); },
+  press: (g, p) => { stroke(g, '#6b3490', 6, [-24, 0], [-24, -104]); stroke(g, '#6b3490', 5, [-24, p.ha[1] - 4], p.ha); box(g, '#8f4fb8', -14, -16, 28, 8); stroke(g, '#6b3490', 6, [0, -8], [0, 0]); stroke(g, '#8f4fb8', 8, [-14, -16], [-17, -50]); },
+legs: (g, p) => { box(g, '#8f4fb8', -14, -17, 30, 8); stroke(g, '#8f4fb8', 8, [-14, -16], [-17, -50]); stroke(g, '#6b3490', 6, [0, -9], [0, 0]); stroke(g, '#6b3490', 6, [-24, 0], [22, 0]); stroke(g, '#6b3490', 5, [16, -13], [p.fb[0] - 4, p.fb[1] - 2]); },
+  flat: (g) => { box(g, '#8f4fb8', -54, -21, 62, 7); stroke(g, '#6b3490', 5, [-46, -14], [-46, 0]); stroke(g, '#6b3490', 5, [0, -14], [0, 0]); },
+  backwall: (g) => box(g, '#8f4fb8', -30, -112, 12, 114, 2),
+  dbrow: (g) => { box(g, '#8f4fb8', 16, -25, 44, 7); stroke(g, '#6b3490', 5, [22, -20], [22, 0]); stroke(g, '#6b3490', 5, [54, -20], [54, 0]); },
   pulldown: (g, p) => { box(g, '#8f4fb8', -14, -16, 28, 8); stroke(g, '#6b3490', 6, [0, -8], [0, 0]); stroke(g, '#6b3490', 7, [34, 0], [34, -118], [8, -118]); stroke(g, C.white, 1.5, [9, -116], [p.hb[0], p.hb[1]]); },
   bike: (g, p, beat) => {
     stroke(g, '#6b3490', 6, [-24, -1], [40, -1]); stroke(g, '#8f4fb8', 6, [-8, -2], [-4, -18], [-10, -42]); stroke(g, '#8f4fb8', 6, [-4, -18], [22, -20], [29, -52]);
@@ -139,12 +152,15 @@ const BACK = {
     stroke(g, C.ink, 4, [27, -53], [34, -52]);
   },
 };
+BACK.goblet = BACK.box;
 const FRONT = {
   dumbbells: (g, p) => bell(g, [p.hb[0], p.hb[1] + 3]),
-  press: (g, p) => bell(g, [p.hb[0], p.hb[1] - 3]),
+  press: (g, p) => stroke(g, C.white, 5, [p.hb[0] - 6, p.hb[1] - 2], [p.hb[0] + 10, p.hb[1] - 2]),
+  legs: (g, p) => { g.fillStyle = C.ink; g.beginPath(); g.arc(p.fb[0] + 2, p.fb[1] - 7, 6, 0, TAU); g.fill(); g.fillStyle = C.pink; g.beginPath(); g.arc(p.fb[0] + 2, p.fb[1] - 7, 4.4, 0, TAU); g.fill(); },
+  flat: (g, p) => bell(g, [p.hb[0], p.hb[1] - 3]),
+  dbrow: (g, p) => bell(g, [p.hb[0], p.hb[1] + 3]),
+  goblet: (g, p) => bell(g, [p.hb[0] + 2, p.hb[1] - 1]),
   pulldown: (g, p) => stroke(g, C.white, 4, [p.hb[0] - 20, p.hb[1] - 1], [p.hb[0] + 20, p.hb[1] - 1]),
-  cable: (g, p) => stroke(g, C.white, 4, [p.hb[0], p.hb[1] - 6], [p.hb[0], p.hb[1] + 6]),
-  bag: (g, p) => { box(g, C.pink, p.hb[0] - 10, p.hb[1] + 2, 20, 21, 5); box(g, C.ink, p.hb[0] - 6, p.hb[1] + 11, 12, 7, 2); },
 };
 
 /** A move at a point in time. beat counts within the rep (0-4). */
@@ -179,11 +195,11 @@ export function exercise(g, x, y, scale, move, beat, total, opt = {}) {
   if (opt.props !== false) furniture(FRONT);
 }
 
-export function guitar(g, x, y, s, a) {
+export function guitar(g, x, y, s, a, color = C.pink) {
   g.save(); g.translate(x, y); g.scale(s, s); g.rotate(a);
   stroke(g, C.ink, 9, [8, 0], [48, 0]); stroke(g, '#ffe9b0', 4.5, [8, 0], [46, 0]); box(g, C.ink, 45, -6, 13, 11, 2);
   const body = (e) => { g.beginPath(); g.ellipse(-4, 0, 14 + e, 11 + e, 0, 0, TAU); g.ellipse(10, 0, 9 + e, 8 + e, 0, 0, TAU); g.fill(); };
-  g.fillStyle = C.ink; body(2); g.fillStyle = C.teal; body(0);
+  g.fillStyle = C.ink; body(2); g.fillStyle = color; body(0);
   box(g, C.white, -8, -5, 14, 10, 4); stroke(g, C.ink, 1, [-6, -1.6], [44, -1.2]); stroke(g, C.ink, 1, [-6, 1.6], [44, 1.2]);
   g.restore();
 }

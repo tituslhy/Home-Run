@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Dad Band</title>
-<meta name="claude:search" content="A phone workout app where one rep is one bar of music. Pick your time, place and how your knee feels, follow the animated dad, and each exercise adds an instrument until you have made a song. Bright pink gig-poster look, with a shelf of records you have earned. Also known as a strength trainer, home workout or interval coach.">
+<meta name="claude:search" content="A phone workout app where one rep is one bar of music. Pick your time, place and how your knee feels, follow the animated dad, and each exercise adds an instrument until you have made a song. The room heats up from 20 degrees to boiling as you go, with a four-week forecast and a shelf of records you have earned. Also known as a strength trainer, home workout or interval coach.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Turn the dad bod into a dad band. Every rep plays a note, every workout makes a song.">
-<meta name="theme-color" content="#ff6f91">
+<meta name="description" content="Turn up the heat. Every rep plays a note, every minute warms the room, every workout makes a song.">
+<meta name="theme-color" content="#2a0f38">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dad Band">
 <link rel="manifest" href="manifest.webmanifest">
@@ -17,33 +17,47 @@
 <body>
 <main id="home">
   <section class="poster">
-    <canvas id="poster" role="img" aria-label="A dad in a headband playing guitar, with his two girls on tambourine and drum"></canvas>
+    <canvas id="poster" role="img" aria-label="A strong dad in a headband lifting a guitar to the sky, with his two girls cheering"></canvas>
     <h1>Dad Band</h1>
-    <p id="fame"></p>
+    <button id="heat" aria-expanded="false">
+      <span class="now"><b id="deg"></b><span id="venue"></span></span>
+      <span id="mood" aria-live="polite"></span>
+      <span class="gauge"><i id="gauge"></i></span>
+      <span id="peek"></span>
+    </button>
   </section>
   <section class="book">
-    <p id="welcome"></p>
     <form id="picks">
-      <fieldset><legend>How long have you got?</legend><div class="seg" id="minutes"></div></fieldset>
+      <fieldset><legend>How long have you got?</legend><div class="seg" id="minutes"></div><p id="why"></p></fieldset>
       <fieldset><legend>Where's the gig?</legend><div class="seg" id="place"></div></fieldset>
       <fieldset><legend>How's the knee?</legend><div class="seg" id="knee"></div></fieldset>
       <p id="kneenote" role="status"></p>
     </form>
-    <button id="play" class="big">Start the gig</button>
+    <button id="play" class="big">Turn up the heat</button>
+    <nav aria-label="More">
+      <button data-open="setlist">Setlist</button><button data-open="shelf" id="shelfbtn">Records</button><button data-open="settings">Backstage</button>
+    </nav>
   </section>
-  <section class="setlist">
-    <h2>Tonight's setlist</h2>
+</main>
+
+<dialog id="setlist" class="setlist" aria-labelledby="setlist-title">
+  <div class="top"><h2 id="setlist-title">Tonight's setlist</h2><button class="icon" data-close autofocus aria-label="Close">&times;</button></div>
+  <div class="in">
     <ol id="list"></ol>
     <button id="shuffle" class="quiet">Shuffle the setlist</button>
-  </section>
-  <section class="shelf">
-    <h2>Your records</h2>
+  </div>
+</dialog>
+<dialog id="shelf" class="shelf" aria-labelledby="shelf-title">
+  <div class="top"><h2 id="shelf-title">Your records</h2><button class="icon" data-close autofocus aria-label="Close">&times;</button></div>
+  <div class="in">
     <p id="shelfnote"></p>
     <div id="records"></div>
     <div id="stats"></div>
-  </section>
-  <section class="settings">
-    <h2>Backstage</h2>
+  </div>
+</dialog>
+<dialog id="settings" class="settings" aria-labelledby="settings-title">
+  <div class="top"><h2 id="settings-title">Backstage</h2><button class="icon" data-close autofocus aria-label="Close">&times;</button></div>
+  <div class="in">
     <label class="row"><span>Coach talks out loud</span><input type="checkbox" id="voice"></label>
     <label class="row"><span>Small ears nearby (no swearing)</span><input type="checkbox" id="mild"></label>
     <label class="row"><span>The big one's name</span><input id="big" maxlength="14" autocomplete="off"></label>
@@ -56,8 +70,8 @@
     </details>
     <p id="settingsnote" role="status"></p>
     <p class="small">The moves lean on hip and thigh strength at shallow knee angles, which is the general guidance for kneecap pain. This app is not a physio. If the knee swells, locks or gives way, skip the gig and see one.</p>
-  </section>
-</main>
+  </div>
+</dialog>
 
 <main id="show" hidden>
   <header><button id="quit" class="icon" aria-label="End the gig">&times;</button><div id="bar"><i></i></div><span id="clock"></span></header>
@@ -83,8 +97,10 @@
   <p id="cheers"></p>
   <div id="sleeve"></div>
   <h2 id="song"></h2>
-  <p id="credits"></p>
+  <div id="heatup"><b></b><span class="gauge"><i></i></span></div>
+  <p id="proof"></p>
   <p id="promo"></p>
+  <p id="credits"></p>
   <button id="listen" class="big">Play my song</button>
   <div class="pair"><button id="keep" class="quiet">Save as audio</button><button id="home2" class="quiet">Done</button></div>
 </main>

@@ -1,7 +1,7 @@
 // Everything stays on this phone. There is no server.
 const KEY = 'dadband.v1';
 const fresh = () => ({
-  gigs: [], progress: {}, prefs: { minutes: 15, place: 'gym' },
+  gigs: [], progress: {}, prefs: { minutes: 8, place: 'gym' },
   mild: false, voice: true, names: { big: 'Big One', little: 'Little One' },
 });
 

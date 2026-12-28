@@ -1,8 +1,8 @@
 # Dad Band
 
-**Turn the dad bod into a dad band.** A workout app where one rep is one bar of music.
+**Turn up the heat.** A workout app where one rep is one bar of music, and every minute warms the room.
 
-![Home, a set, the cool-down and the record you walk out with](docs/screens.png)
+![Home on day one, four weeks from now, a set, and the finish](docs/screens.png)
 
 You start with silence. The warm-up brings in the drums. Each exercise after that is an instrument
 that only plays when you do. Finish the first set and it joins the band. By the end you have a full
@@ -29,18 +29,24 @@ After the first visit it works with no signal, which is handy in a basement gym.
 ## How it works
 
 - **Three questions:** how long (8, 15 or 25 minutes), where (gym, living room, with the girls), and how the knee is today.
+- **Water heats long before it boils.** You start at 20 degrees and every minute adds half a degree. It never cools down.
+  At 100 the venue is sold out for good and you move to a bigger one. Tap the temperature to see where four weeks takes you.
+- **Always full body.** Every gig has legs, pull, push and core. The living room is bodyweight only. The gym uses free
+  weights, a bike and one machine for pulldowns, shoulders, hamstrings and quads.
+- **A good length for today.** About 30 minutes a week is a full one: four 8s, two 15s or any mix.
 - **The knee gets a vote.** Grumbly drops the squats. Angry leaves arms, core and easy hips. During a gig, *Knee says no* swaps the leg work out and keeps it out.
 - **No looking at the phone.** A coach calls the moves and the last reps, and the rep number is readable from the floor.
 - **It adapts.** Tap Easy, Good or Brutal while you rest and it adjusts next time: reps first, then weight.
-- **No streaks to lose.** The goal is two gigs a week. The band's fame only goes up.
+- **No streaks to lose.** Two gigs is a good week. The heat only goes up.
 - **With the girls:** exercises become giraffes, bears and drawbridges, and the coach stops swearing.
 
-Everything is stored on the phone. No account, no server, no tracking. *Backstage* has a backup you can copy to another phone.
+Everything is stored on the phone, in the browser's `localStorage`. No account, no server, no tracking. *Backstage* has a backup you can copy to another phone.
 
 ## About the knee
 
 The mix leans on hip and thigh strength ([AAFP summary](https://www.aafp.org/pubs/afp/issues/2020/1001/p442.html))
-at shallow knee angles ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC6693858/)), which is the general
+with the quad machine kept between 90 and 45 degrees ([guideline](https://pmc.ncbi.nlm.nih.gov/articles/PMC5095937))
+and squats at shallow knee angles ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC6693858/)), which is the general
 guidance for pain around the kneecap. It is not a physio. Sharp pain means stop. Swelling, locking or
 giving way means go and see someone.
 
@@ -50,6 +56,7 @@ giving way means go and see someone.
 | --- | --- |
 | `js/moves.js` | The exercises: poses, cues, knee rating. Add your own here |
 | `js/plan.js` | Picks a workout, and makes it harder or easier over time |
+| `js/progress.js` | Heat, venues, the suggested length, the forecast and "first time / today" |
 | `js/session.js` | Runs the workout one bar at a time, so reps always land on the beat |
 | `js/music.js` | The band. Every sound is synthesised, no audio files |
 | `js/draw.js` | Dad, the girls and the gym equipment |

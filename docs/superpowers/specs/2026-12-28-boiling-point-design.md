@@ -16,7 +16,7 @@ something is happening before it can be seen. Water is heating long before it bo
 
 ## Design
 **Home.** Poster, three questions, one button ("Turn up the heat"). Setlist, Records and
-Backstage are small links that open panels. Same on phone and desktop.
+Backstage are small links that open panels. Same on phone and desktop. The first venue is the Garage.
 
 **Hero.** Broad shoulders, no belly, guitar up, two girls cheering. Applies to every exercise
 drawing and the icons, not only the poster. Belly, couch and "dad bod" jokes go, including the
@@ -41,7 +41,7 @@ week (gym, good knee):
   between hip/hamstring and quad. 15 and 25 do both. An angry knee still swaps leg work.
 - Two gigs is a good week. About 30 minutes is a full one: four 8s, two 15s, or a mix.
 - The app suggests one length for today from the minutes done and days left since Monday. It is a
-  small "good pick today" tag on that button plus one short line in the existing welcome text.
+  small "good pick" tag on that button plus one short line under it, which replaces the welcome text.
 - It never changes the choice, never says "behind", and after a full week says the rest is encore.
 - An angry knee or a gig already done today always suggests 8.
 

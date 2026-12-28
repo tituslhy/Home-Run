@@ -13,13 +13,13 @@ export const JOINED = {
   drums: 'Drums are in!', bass: 'Bass is in. Filthy.', keys: 'Keys are in!', guitar: 'Guitar is in!',
   horns: 'Horns! We have horns!', choir: 'There is a choir now!', lead: 'Lead synth. Absolute cinema.',
 };
-export const HALFWAY = ['Halfway. Looking [bloody|very] good.', 'Halfway there.', 'Half done. The belly is nervous.'];
+export const HALFWAY = ['Halfway. Looking [bloody|very] good.', 'Halfway there.', 'Half done. Strong work.'];
 export const SWITCH = 'Switch sides.';
 export const LAST = ['Last one!', 'Last one. Make it [fucking count|count]!', 'Final rep. Sell the ending.'];
 export const SET_DONE = ['Nice.', '[Hell yes|Oh yes].', 'Clean.', 'That was a real one.', '[Holy shit|Holy moly], look at you.', 'Tidy work.'];
 export const REST = [
   'Shake it out. Sip some water.', 'Long breath out. Longer than that.', 'Nobody on Slack has done this today.',
-  'The couch has filed a missing person report.', 'You are the core maintainer of you.', 'Your future knees just sent a thank-you card.',
+  'That meeting could have been an email. This could not.', 'You are the core maintainer of you.', 'Your future knees just sent a thank-you card.',
   '{little} thinks you can lift a house. Close enough.', '{big} is going to brag about this at school.',
   'Resting is part of the song. Ask any drummer.', 'This is your brain logging off. [Bloody|Really] lovely.',
 ];
@@ -55,25 +55,16 @@ export const SONGS = {
   plank: ['I Will Always Plank You', 'Plank And File', 'Hold The Line'],
   carry: ['Carry On My Wayward Dad', 'One Trip Only', 'Grocery Day'],
 };
-export const REMIX = ['', '', '', ' (Live Downstairs)', ' (Extended Belly Mix)', ' (Acoustic)', ' (Deluxe)', ' (Remastered)', ' (feat. {little})', ' (feat. {big})'];
+export const REMIX = ['', '', '', ' (Live Downstairs)', ' (Extended Mix)', ' (Acoustic)', ' (Deluxe)', ' (Remastered)', ' (feat. {little})', ' (feat. {big})'];
 
-// Fame only ever goes up.
-export const FAME = [
-  [0, 'Garage band', 'Nobody has heard of you. Yet.'],
-  [1, 'Living room act', 'Audience of two. They want snacks.'],
-  [3, 'Neighbourhood noise', 'Someone downstairs has complained. Success.'],
-  [6, 'Local legends', 'The uncle at the gym nodded at you.'],
-  [12, 'On tour', 'Your towel has its own security.'],
-  [20, 'Festival headliners', 'The belly has retired to a farm upstate. Mostly.'],
-  [35, 'Stadium gods', 'They wave tiny phone lights when you calf raise.'],
+// What the room feels like. Water is heating long before it boils.
+const MOODS = [
+  [20, 'Every boil starts at room temperature.'],
+  [20.1, 'Looks the same from outside. It isn\'t.'],
+  [36, 'Warm to the touch. That\'s all you.'],
+  [52, 'No bubbles yet. Still [bloody|really] hot in here.'],
+  [72, 'Tiny bubbles. The windows are fogging up.'],
+  [88, 'One good shove from boiling.'],
+  [100, 'Boiling. They\'re dancing on the chairs.'],
 ];
-export const fame = (gigs) => FAME.filter(([n]) => gigs >= n).at(-1);
-export const nextFame = (gigs) => FAME.find(([n]) => gigs < n);
-
-export function welcome(gigs, days, thisWeek) {
-  if (!gigs) return 'One rep is one bar of music. Do a workout, walk out with a song.';
-  if (days === 0) return 'Two gigs in one day? [Calm the fuck down.|Easy, tiger.] Or do a short one.';
-  if (thisWeek >= 2) return `${thisWeek} gigs this week. That's the goal met. The rest is encore.`;
-  if (days > 10) return 'The band took a hiatus. All the great ones do. Reunion gig?';
-  return thisWeek ? 'One gig down this week. One more and you\'ve hit the goal.' : 'Fresh week. Two gigs is the goal. Even short ones count.';
-}
+export const mood = (r) => (r.venue && r.degrees < 24 ? `${r.soldOut.at(-1)}: sold out for good. New room, same fire.` : MOODS.filter(([d]) => r.degrees >= d).at(-1)[1]);

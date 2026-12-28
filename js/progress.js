@@ -5,7 +5,7 @@ import { daysSince } from './store.js';
 
 export const START = 20; // room temperature: water never starts at zero
 const BOIL = 100, PER_MINUTE = 0.5, FULL_WEEK = 30;
-export const VENUES = ['Living room', 'Corner pub', 'Town hall', 'Night market', 'Arena', 'Stadium'];
+export const VENUES = ['Garage', 'Corner pub', 'Town hall', 'Night market', 'Arena', 'Stadium'];
 
 /** Minutes a gig counts for. A phone left on pause overnight doesn't get you to the stadium. */
 const minutesOf = (g) => Math.max(0, Math.min(Number(g.minutes) || 25, (Number(g.seconds) || 0) / 60));
@@ -83,4 +83,13 @@ export function proof(gigs, gig) {
     const from = byId[id] && gigs.find((g) => g.best?.[id])?.best[id];
     return from ? [{ id, from, to }] : [];
   }));
+}
+
+/** Is the saved forecast due, and did you do at least that many reps by then? A miss is reported as nothing at all. */
+export function cameTrue(f, gigs, now = new Date()) {
+  const made = Date.parse(f?.made), date = Date.parse(f?.date);
+  if (!(f?.reps > 0 && made <= now && date > made)) return { due: true, reps: 0 };
+  if (now < date) return { due: false, reps: 0 };
+  const reps = gigs.filter((g) => Date.parse(g.date) > made && Date.parse(g.date) <= date + 864e5).reduce((t, g) => t + (Number(g.reps) || 0), 0);
+  return { due: true, reps: reps >= f.reps ? reps : 0 };
 }

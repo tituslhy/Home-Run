@@ -26,6 +26,9 @@ const pick = (page, id) => page.locator(`label:has(#${id})`).click();
 const text = (page, id) => page.locator(`#${id}`).innerText();
 const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 25000 });
 
+const open = (page, id) => page.click(`[data-open=${id}]`);
+const shut = (page, id) => page.click(`#${id} [data-close]`);
+
 /** Press the big button through a whole gig. */
 async function play(page, snap = () => {}) {
   await page.click('#play');
@@ -46,9 +49,12 @@ async function play(page, snap = () => {}) {
 const jobs = {
   gym: () => phone('gym', async (page, snap, cx) => {
     await pick(page, 'minutes-8');
-    await snap('home'); await snap('full-home');
+    await snap('home');
+    await page.click('#heat'); assert.match(await text(page, 'mood'), /gigs a week/); await snap('later'); await page.click('#heat');
+    await open(page, 'setlist');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
-    assert.equal(await page.locator('#list li').count(), 3);
+    assert.equal(await page.locator('#list li').count(), 4);
+    await shut(page, 'setlist');
     await play(page, snap);
     await snap('encore');
     const song = await text(page, 'song');
@@ -58,13 +64,14 @@ const jobs = {
     await until(page, () => document.getElementById('listen').textContent === 'Stop');
     await page.click('#home2');
     assert.equal(await page.locator('#records button').count(), 1);
-    assert.equal(await text(page, 'fame'), 'Living room act');
+    assert.equal(await text(page, 'venue'), 'Garage');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')));
-    assert.ok(saved.gigs[0].reps > 0 && saved.gigs[0].layers.length === 4, JSON.stringify(saved.gigs));
+    assert.ok(saved.gigs[0].reps > 0 && saved.gigs[0].layers.length === 5 && saved.gigs[0].minutes === 8 && Object.keys(saved.gigs[0].best).length, JSON.stringify(saved.gigs));
     assert.ok(Object.values(saved.progress).some((p) => p.reps >= 10)); // "easy" made next time harder
     await page.evaluate(() => navigator.serviceWorker.ready);
     await cx.setOffline(true);
     await page.reload();
+    await open(page, 'shelf');
     await page.waitForSelector('#records button');
     assert.ok((await text(page, 'records')).includes(song));
     assert.ok(await page.evaluate(() => document.fonts.load('20px Bowlby').then((f) => f.length)));
@@ -95,7 +102,9 @@ const jobs = {
     await pick(page, 'place-girls'); await pick(page, 'knee-2');
     assert.equal(await page.locator('#minutes-25').count(), 0);
     await snap('home');
+    await open(page, 'settings');
     await page.fill('#little', '<b>Bean</b>'); await page.locator('#little').blur();
+    await shut(page, 'settings');
     await page.click('#play');
     await page.waitForTimeout(400); await page.click('#next');
     await until(page, () => document.getElementById('next').textContent === 'Skip warm-up');
@@ -109,6 +118,7 @@ const jobs = {
     await page.click('#pause'); await page.click('#leave');
     await page.waitForSelector('#encore:not([hidden])');
     await page.click('#home2');
+    await open(page, 'settings');
     await page.click('summary');
     await page.fill('#backup', 'nonsense'); await page.click('#restore');
     assert.match(await text(page, 'settingsnote'), /doesn.t look like/);
