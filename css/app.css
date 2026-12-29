@@ -101,7 +101,7 @@ summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:p
 #settingsnote{color:var(--yellow);font-weight:700}
 
 #show>*{grid-column:1}
-#stage{grid-row:3}
+.stage{grid-row:3;position:relative;margin-inline:-16px}
 #show{position:fixed;grid-template-columns:minmax(0,1fr);inset:0;background:var(--ink);color:var(--white);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto auto;padding:max(10px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px));gap:10px}
 #show header{display:flex;align-items:center;gap:12px}
 .icon{background:none;font-size:32px;line-height:1;width:44px;min-height:44px;padding:0}
@@ -116,7 +116,8 @@ summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:p
 #band .joined{color:var(--teal)}
 #band .you{color:var(--yellow)}
 #band .joined::before,#band .you::before{background:currentColor}
-#stage{width:calc(100% + 32px);margin-inline:-16px;height:100%;display:block}
+/* Pinned inside a wrapper: as a grid item, iPhones measure height:100% against the whole screen, not the row. */
+#stage{position:absolute;inset:0;width:100%;height:100%}
 #count{grid-row:3;grid-column:1;align-self:start;margin-top:6px;position:relative;text-align:center;font-size:clamp(92px,28vw,150px);color:var(--yellow);pointer-events:none;line-height:.9;font-variant-numeric:tabular-nums}
 #count small{display:block;font:800 17px/1.4 Figtree,sans-serif;color:var(--white)}
 .words{text-align:center;min-height:96px}
