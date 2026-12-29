@@ -318,3 +318,24 @@ test('typing holds the break, even when the count-in has begun, and lets go clea
   assert.equal(s.tick().type, 'count');
   assert.equal(s.tick().type, 'set'); // and nothing holds a set
 });
+
+test('three sets a move at most, and a fourth only once you have a few gigs behind you', () => {
+  const six = Array.from({ length: 6 }, () => ({ moves: [] }));
+  const most = (o) => Math.max(...makePlan(o).items.map((i) => i.sets));
+  let fourth = 0;
+  every((o) => { assert.ok(most({ ...o, gigs: six.slice(1) }) <= 3, JSON.stringify(o)); const m = most({ ...o, gigs: six }); assert.ok(m <= 4); fourth += m === 4; });
+  assert.ok(fourth > 0);
+});
+
+test('breaks are 45 to 60 seconds, and short only when the gig is', () => {
+  for (const progress of [{}, maxed]) for (const gigs of [[], Array(8).fill({ moves: [] })]) every((o) => {
+    const plan = makePlan({ ...o, progress, gigs }), rest = new Session(plan).steps.find((s) => s.type === 'rest');
+    if (!rest) return;
+    const sec = rest.bars * barSeconds(plan.bpm), [least, most] = o.minutes === 8 ? [22, 26] : [43, 62];
+    assert.ok(sec >= least && sec <= most, `${JSON.stringify(o)} rests ${sec.toFixed(0)}`);
+  });
+});
+
+test('a first plank is about 30 seconds', () => {
+  for (let bpm = 88; bpm <= 100; bpm += 2) assert.ok(Math.abs(target(byId.plank).reps * barSeconds(bpm) - 30) < 3);
+});
