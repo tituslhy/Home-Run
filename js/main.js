@@ -1,6 +1,6 @@
 import { byId } from './moves.js';
 import { makePlan, swapFor, SWITCH_BARS } from './plan.js';
-import { bank, cameTrue, forecast, heatAt, holdSeconds, journey, proof, reading, recap, room, roomAt, suggest } from './progress.js';
+import { amend, bank, cameTrue, forecast, heatAt, holdSeconds, journey, proof, reading, recap, room, roomAt, setsOf, suggest } from './progress.js';
 import { BAND, Clock, Roadie, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
@@ -201,8 +201,9 @@ function tellStory(t) {
 $('back').onclick = () => { if (view === 'past') { view = 'now'; renderHeat(); } else rewind(); };
 $('peek').onclick = () => { view = view === 'future' ? 'now' : 'future'; renderHeat(); };
 
+const nameIn = (r, id) => (r.place === 'girls' && byId[id].kids) || byId[id].name;
 function whatYouDid(r, open) {
-  const list = recap(r).map(({ id, text }) => `<li><b>${esc((r.place === 'girls' && byId[id].kids) || byId[id].name)}</b>${text ? `<span>${esc(text)}</span>` : ''}</li>`).join('');
+  const list = recap(r).map(({ id, text }) => `<li><div><b>${esc(nameIn(r, id))}</b>${text ? `<span>${esc(text)}</span>` : ''}</div>${text ? `<button data-fix="${id}" aria-label="Edit ${esc(nameIn(r, id))}">Edit</button>` : ''}</li>`).join('');
   return list && `<details data-gig="${gigId(r)}"${open ? ' open' : ''}><summary>What you did</summary><ul>${list}</ul></details>`;
 }
 function renderShelf() {
@@ -307,9 +308,64 @@ async function dropRecord(r) {
 $('records').onclick = async (e) => {
   const drop = e.target.closest('[data-drop]'), gone = drop && state.gigs.find((x) => gigId(x) === drop.dataset.drop);
   if (gone) { dropRecord(gone); return; }
+  const edit = e.target.closest('[data-fix]'), wrong = edit && state.gigs.find((x) => gigId(x) === edit.closest('details').dataset.gig);
+  if (wrong) { openFix(wrong, edit.dataset.fix); return; }
   const el = e.target.closest('[data-play]');
   const r = el && state.gigs.find((x) => x.seed === +el.dataset.play);
   if (r && await playRecord(r)) el.classList.add('on');
+};
+
+// -- putting a saved gig right: nothing changes until you tap Save --------------------------------------
+let fix = null;
+const FIX = { reps: 'didreps', kg: 'didkg' };
+function openFix(r, id) {
+  const m = byId[id], sets = setsOf(r, id);
+  fix = { gig: gigId(r), id, sets };
+  $('fix-title').textContent = nameIn(r, id);
+  $('fixnote').textContent = r.sets?.length ? (m.kg && sets.length > 1 ? 'A new weight carries on to the sets after it.' : '') : 'This gig only kept your best set.';
+  const step = (key, unit) => `<div class="step" data-key="${key}"><button type="button" data-by="-1" aria-label="Less">&minus;</button><label><input inputmode="${key === 'kg' ? 'decimal' : 'numeric'}" autocomplete="off" enterkeyhint="done"><span>${unit}</span></label><button type="button" data-by="1" aria-label="More">+</button></div>`;
+  $('fixsets').innerHTML = sets.map((_, i) => `<li data-set="${i}"><b>${r.sets?.length ? `Set ${i + 1}` : 'Best set'}</b><div class="did">${step('reps', m.hold ? 'seconds' : m.sides ? 'reps a side' : 'reps')}${m.kg ? step('kg', m.pair ? 'kg a hand' : 'kg') : ''}</div></li>`).join('');
+  showFix();
+  $('fix').showModal();
+  $('fix').scrollTop = 0;
+}
+function showFix() {
+  for (const step of $('fixsets').querySelectorAll('.step')) {
+    const input = step.querySelector('input'), i = +step.closest('li').dataset.set;
+    if (!input.hasAttribute('aria-invalid')) input.value = fix.sets[i][step.dataset.key]; // leave a typo where you can see it
+    input.setAttribute('aria-label', `Set ${i + 1}, ${step.querySelector('span').textContent}`);
+  }
+}
+const bounds = (key) => ({ ...spec(FIX[key], byId[fix.id]), ...(key === 'reps' && { min: 1 }) });
+function setFix(step, n) {
+  const i = +step.closest('li').dataset.set, key = step.dataset.key, was = fix.sets[i][key];
+  fix.sets[i][key] = n;
+  if (key === 'kg') for (let j = i + 1; fix.sets[j]?.kg === was; j++) fix.sets[j].kg = n;
+}
+$('fixsets').addEventListener('focusin', (e) => { if (e.target.matches('input')) makeRoom(e.target); });
+$('fixsets').addEventListener('focusout', (e) => {
+  if (!e.target.matches('input')) return;
+  const step = e.target.closest('.step'), n = reading(e.target.value, bounds(step.dataset.key));
+  if (n !== null) setFix(step, n);
+  else if (e.target.value) e.target.setAttribute('aria-invalid', true);
+  showFix();
+});
+$('fixsets').onclick = (e) => {
+  const by = +e.target.dataset.by, step = e.target.closest('.step');
+  if (!by) return;
+  const key = step.dataset.key, { min, max } = bounds(key), now = fix.sets[+step.closest('li').dataset.set][key];
+  step.querySelector('input').removeAttribute('aria-invalid');
+  setFix(step, Math.min(max, Math.max(min, now + by * stepSize(FIX[key], byId[fix.id], now, by))));
+  showFix();
+};
+$('fixform').onsubmit = (e) => {
+  e.preventDefault();
+  if (document.activeElement.matches('#fixsets input')) document.activeElement.blur(); // counts what you were typing
+  const bad = $('fixsets').querySelector('[aria-invalid=true]');
+  if (bad) { $('fixnote').textContent = 'That number doesn\'t look right.'; bad.focus(); return; }
+  const r = state.gigs.find((g) => gigId(g) === fix.gig), was = r && setsOf(r, fix.id);
+  if (r && !same(was, fix.sets)) { state = amend(state, r, fix.id, fix.sets); keep(); renderHome(); }
+  $('fix').close();
 };
 
 // -- the show --------------------------------------------------------------------------------------------
@@ -401,7 +457,7 @@ function onBar(b) { // a new bar has just become audible
     coach.say(`${line(copy.SET_DONE)} ${l}`);
   }
   if (b.type === 'count') coach.say(kids ? 'Ready? Steady?' : 'Here we go.');
-  if (b.type === 'warm' && fresh && s.id !== gig.session.plan.warm.id) coach.say(`${label(m)}. ${cue}`, { wait: true });
+  if (b.type === 'warm' && fresh && s.id !== gig.session.plan.warm.ids[0]) coach.say(`${label(m)}. ${cue}`, { wait: true });
   if (b.type === 'set') {
     gig.last = s.id;
     const left = s.bars - b.bar, half = Math.floor(s.reps / 2);
@@ -448,8 +504,11 @@ $('feel').onclick = (e) => {
   buzz(12);
 };
 
+/** Typing replaces the number: it steps back to a faint placeholder. Selecting it instead is a coin toss on iPhones. */
+function makeRoom(input) { input.placeholder = input.value; input.value = ''; input.removeAttribute('aria-invalid'); }
 // What you really did in the set that just ended. It starts out as what the app counted.
 const spec = (box, m) => (box === 'didkg' ? { min: 0.5, max: 500 } : { min: 0, max: m.hold ? 600 : 200, whole: true });
+const stepSize = (box, m, now, by) => (box === 'didkg' ? (now < 15 || (by < 0 && now <= 15) ? 1 : 2.5) : m.hold ? 5 : 1); // the same steps the app takes
 const didNow = (box, e, m) => (box === 'didkg' ? e.kg : m.hold ? e.seconds ?? holdSeconds(e.reps, gig.session.plan.bpm) : e.reps);
 function showDid() {
   const e = gig.session.log.at(-1), m = byId[e.id];
@@ -471,7 +530,7 @@ const putDown = () => { if ($('feel').contains(document.activeElement)) document
 for (const box of ['didreps', 'didkg']) {
   const input = $(box).querySelector('input'), key = box === 'didkg' ? 'kg' : 'reps';
   const last = () => { const e = gig?.session.log.at(-1); return e && [e, byId[e.id]]; };
-  input.onfocus = () => { if (gig) gig.session.held = true; input.select(); };
+  input.onfocus = () => { if (gig) gig.session.held = true; makeRoom(input); };
   input.oninput = () => { // saved as you type, so nothing is lost if the phone interrupts
     const [e, m] = last() || [];
     if (!e) return;
@@ -486,8 +545,7 @@ for (const box of ['didreps', 'didkg']) {
     if (!by || !e) return;
     putDown();
     const { min, max } = spec(box, m), now = didNow(box, e, m);
-    const size = box === 'didkg' ? (now < 15 || (by < 0 && now <= 15) ? 1 : 2.5) : m.hold ? 5 : 1; // the same steps the app takes
-    gig.session.correct(e, { [key]: Math.min(max, Math.max(min, now + by * size)) });
+    gig.session.correct(e, { [key]: Math.min(max, Math.max(min, now + by * stepSize(box, m, now, by))) });
     showDid();
     buzz(12);
   };

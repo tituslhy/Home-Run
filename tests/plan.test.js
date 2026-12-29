@@ -198,8 +198,14 @@ test('8 minutes is 8 minutes on the clock too, when you let floor moves start th
 
 test('the warm-up warms you up, and never drags on', () => every((o) => {
   const plan = makePlan(o);
-  assert.notEqual(plan.warm.id, 'rolls');
-  if (o.knee < 2) assert.ok(['bike', 'march'].includes(plan.warm.id), plan.warm.id);
+  const { ids } = plan.warm;
+  assert.ok(ids.length >= 1 && new Set(ids).size === ids.length);
+  assert.ok(ids.every((id) => id === 'bike' ? o.place === 'gym' : byId[id].slot === 'stretch'), ids.join()); // no marching
+  assert.ok(ids.every((id) => byId[id].knee >= o.knee), ids.join());
+  if (o.knee < 2) assert.ok(['bike', 'legswings'].includes(ids[0]), ids.join());
+  const steps = new Session(plan).steps.filter((s) => s.type === 'warm');
+  assert.deepEqual(steps.map((s) => s.id), [...ids, 'rolls']);
+  for (const s of steps.slice(0, -1)) { const sec = s.bars * barSeconds(plan.bpm); assert.ok(sec >= 18 && (s.id === 'bike' || ids.length === 1 || sec < 60), `${s.id} ${sec.toFixed(0)}`); }
   assert.ok(plan.warm.seconds <= 135, `${plan.warm.seconds}`);
 }));
 

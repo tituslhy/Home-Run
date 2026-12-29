@@ -72,3 +72,15 @@ test('shoulder rolls are circles, not breathing', () => {
   assert.ok(s[0][0] > s[2][0] + 8 && s[1][1] > s[3][1] + 8);
   assert.deepEqual(at[1].hip, at[3].hip);
 });
+
+test('the stretches do what they say', () => {
+  const later = (id) => Array.from({ length: 640 }, (_, i) => poseFor(byId[id], (i / 20) % 4, i / 20)); // long enough to swap legs
+  const reachOf = (id, j, i, axis) => { const v = later(id).map((p) => p[j][i][axis]); return Math.max(...v) - Math.min(...v); };
+  for (const i of [0, 1]) {
+    assert.ok(reachOf('legswings', 'ft', i, 0) > 30, 'both legs get a go');
+    assert.ok(reachOf('reach', 'ha', i, 1) > 40, 'both arms go up');
+    assert.ok(reachOf('twists', 'sh', i, 0) > 14 && reachOf('twists', 'hj', i, 0) < 0.1, 'the ribs turn and the hips stay');
+  }
+  for (const id of ['legswings', 'twists', 'reach']) assert.ok(Math.max(...bends(id)) < 12, id);
+  assert.ok(Math.max(...bends('hiphinge')) <= 30);
+});

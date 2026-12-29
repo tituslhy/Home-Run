@@ -139,17 +139,46 @@ export function did(sets, id) {
   const { kg } = list.at(-1);
   return { reps: Math.max(...list.filter((s) => s.kg === kg).map((s) => s.reps)), kg };
 }
+const kept = (id, s) => Object.hasOwn(byId, id) && byId[id].reps && Number.isFinite(s?.reps) && s.reps > 0;
+const shownReps = (id, s, bpm) => (byId[id].hold ? s.seconds ?? holdSeconds(s.reps, bpm) : s.reps);
+const itsSets = (g, id) => (Array.isArray(g.sets) ? g.sets : []).filter((s) => s?.id === id && kept(id, s));
+/** The sets of one move in a saved gig, ready to correct. Holds are in seconds. An older gig only has its best one. */
+export function setsOf(g, id) {
+  const list = itsSets(g, id), best = g.best?.[id];
+  return (list.length ? list : kept(id, best) ? [best] : []).map((s) => ({ reps: shownReps(id, s, g.bpm), kg: Number(s.kg) || 0 }));
+}
+/** The same state with one move of a saved gig corrected: `list` is setsOf() with other numbers in it. */
+export function amend(state, gig, id, list, now = new Date().toISOString()) {
+  const m = byId[id], was = setsOf(gig, id), real = itsSets(gig, id), old = real.length ? real : [gig.best[id]];
+  const fixed = old.map((s, i) => {
+    const to = list[i] ?? was[i], next = { ...s, kg: to.kg };
+    if (to.reps !== was[i].reps) Object.assign(next, m.hold ? { reps: Math.max(1, Math.round((to.reps * gig.bpm) / 240)), seconds: to.reps } : { reps: to.reps });
+    return next;
+  });
+  const top = (sets) => sets.reduce((a, b) => (better(a, b) ? b : a));
+  const { reps, kg } = top(fixed), next = { ...gig, best: { ...gig.best, [id]: { reps, kg } }, edited: now };
+  next.reps = gig.reps + fixed.reduce((n, s, i) => n + s.reps - old[i].reps, 0) * (m.sides ? 2 : 1);
+  if (real.length) next.sets = gig.sets.map((s) => (real.includes(s) ? fixed[real.indexOf(s)] : s));
+  const out = { ...state, gigs: state.gigs.map((g) => (g === gig ? next : g)) };
+  // Next time's numbers move along by as much, so "easy" or "brutal" still counts. A newer gig with this move knows better.
+  if (state.gigs.some((g) => g !== gig && Date.parse(g.date) > Date.parse(gig.date) && g.moves.includes(id))) return out;
+  const from = real.length ? did(gig.sets, id) : gig.best[id], to = real.length ? did(next.sets, id) : next.best[id];
+  if (!from || !to) return out;
+  const p = target(m, state.progress), shift = (k) => Math.round((p[k] + to[k] - (from[k] || 0)) * 100) / 100;
+  out.progress = { ...state.progress, [id]: { reps: Math.max(1, shift('reps')), kg: m.kg ? Math.max(0.5, shift('kg')) : 0 } };
+  return out;
+}
+
 /** What a saved gig was made of, one line per move. Gigs from before 0.1.1 only know the best set of each. */
 export function recap(g) {
   const known = (id) => Object.hasOwn(byId, id) && byId[id].reps;
-  const ok = (s) => known(s?.id) && Number.isFinite(s.reps) && s.reps > 0;
   const line = (id, list) => { // sets of one move at one weight
-    const m = byId[id], n = list.map((s) => (m.hold ? s.seconds ?? holdSeconds(s.reps, g.bpm) : s.reps)), kg = Number(list[0].kg) || 0;
+    const m = byId[id], n = list.map((s) => shownReps(id, s, g.bpm)), kg = Number(list[0].kg) || 0;
     const count = n.length > 1 && n.every((x) => x === n[0]) ? `${n.length} \u00d7 ${n[0]}` : n.join(', ');
     return `${count} ${m.hold ? 'sec' : `reps${m.sides ? ' each side' : ''}`}${kg ? `, ${kg} kg${m.pair ? ' each hand' : ''}` : ''}`;
   };
-  const sets = (Array.isArray(g.sets) ? g.sets : []).filter(ok);
-  if (!sets.length) return g.moves.filter(known).map((id) => ({ id, text: ok({ id, ...g.best?.[id] }) ? `Best set: ${line(id, [g.best[id]])}` : '' }));
+  const sets = (Array.isArray(g.sets) ? g.sets : []).filter((s) => kept(s?.id, s));
+  if (!sets.length) return g.moves.filter(known).map((id) => ({ id, text: kept(id, g.best?.[id]) ? `Best set: ${line(id, [g.best[id]])}` : '' }));
   return [...new Set(sets.map((s) => s.id))].map((id) => {
     const runs = [];
     for (const s of sets.filter((x) => x.id === id)) if (runs.at(-1)?.[0].kg === s.kg) runs.at(-1).push(s); else runs.push([s]);

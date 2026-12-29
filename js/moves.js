@@ -8,12 +8,20 @@ export const MOVES = [
   // warm-ups
   { id: 'bike', name: 'Easy bike', slot: 'warm', at: ['gym'], knee: 1, kit: true, prop: 'bike', loop: true, views: ['side', 'front'],
     cue: 'Seat high, resistance low. Your knee should barely notice.', watch: 'Seat high enough that your leg is nearly straight at the bottom.' },
-  { id: 'march', name: 'Slow march', slot: 'warm', at: ['gym', 'home', 'girls'], knee: 1, loop: true, views: ['side', 'front'],
-    cue: 'March on the spot. Swing the arms.', watch: 'Stand tall. Lift the knees only as high as feels nice.', kids: 'Elephant march', kidsCue: 'Big slow stomps. Trunks up!' },
-  { id: 'swings', name: 'Arm swings', slot: 'warm', at: ['gym', 'home', 'girls'], knee: 2, loop: true, views: ['side', 'front'],
+  { id: 'legswings', name: 'Leg swings', slot: 'stretch', at: ['gym', 'home', 'girls'], knee: 1, prop: 'post', loop: true, views: ['side', 'front'],
+    cue: 'Hold something steady. Swing one leg forwards and back, and swap legs when he does.', watch: 'Loose and low. The leg swings from the hip, and your back stays still.', kids: 'Clock legs', kidsCue: 'Hold on tight. Tick, tock, tick, tock!' },
+  { id: 'hiphinge', name: 'Hip hinges', slot: 'stretch', at: ['gym', 'home', 'girls'], knee: 1, loop: true, views: ['side', 'corner'],
+    cue: 'Hands on hips. Push your bum back until the back of your legs says hello, then stand tall.', watch: 'Flat back, soft knees. It is a bow, not a squat.', kids: 'Polite robots', kidsCue: 'Bow very slowly. Thank you. Thank you very much.' },
+  { id: 'twists', name: 'Slow twists', slot: 'stretch', at: ['gym', 'home', 'girls'], knee: 2, loop: true, views: ['corner', 'front'],
+    cue: 'Arms folded in front. Turn left, turn right, nice and slow.', watch: 'Hips face forwards. Only the ribs turn.', kids: 'Washing machine', kidsCue: 'Swish to the left, swish to the right!' },
+  { id: 'reach', name: 'Side reaches', slot: 'stretch', at: ['gym', 'home', 'girls'], knee: 2, loop: true, views: ['front', 'corner'],
+    cue: 'One arm up and over, then the other side.', watch: 'Lean sideways, not forwards. Both feet stay flat.', kids: 'Apple picking', kidsCue: 'Reach up high. Got one! Now the other side.' },
+  { id: 'swings', name: 'Arm swings', slot: 'stretch', at: ['gym', 'home', 'girls'], knee: 2, loop: true, views: ['side', 'front'],
     cue: 'Swing both arms forwards and back, loose and easy.', watch: 'Keep it gentle, and stay below shoulder height.', kids: 'Monkey arms', kidsCue: 'Swing those long monkey arms!' },
   { id: 'rolls', name: 'Shoulder rolls', slot: 'loosen', at: ['gym', 'home', 'girls'], knee: 2, loop: true, views: ['side', 'front'],
     cue: 'Big slow circles. Unclench the jaw. No, really.', watch: 'Up, back and down, slowly.', kids: 'Sleepy bears', kidsCue: 'Roll those big bear shoulders awake.' },
+  // how the girls dance at the end. Never an exercise: nobody here is back in the army
+  { id: 'march', name: 'March', slot: 'dance', at: [], knee: 0, loop: true, views: ['front', 'side'] },
 
   // hips: the kneecap's best friends
   { id: 'bridge', name: 'Glute bridge', slot: 'hip', at: ['home', 'girls'], knee: 1, reps: [10, 20], prop: 'mat', views: ['side', 'feet'],

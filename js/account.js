@@ -18,7 +18,7 @@ export class Account {
     Object.assign(this, { client, storage, getState, setState, onChange, phase: 'idle' });
     let saved = {};
     try { saved = JSON.parse(storage.getItem(KEY)) ?? {}; } catch { /* start again */ }
-    this.meta = { owner: null, email: '', sent: [], base: null, ...saved };
+    this.meta = { owner: null, email: '', sent: [], edits: {}, base: null, ...saved };
   }
   note(more) {
     Object.assign(this.meta, more);
@@ -26,8 +26,8 @@ export class Account {
   }
   move(phase) { this.phase = phase; this.onChange(); return phase; }
   status() {
-    const { owner, email, sent } = this.meta;
-    return { owner, email, phase: this.phase, waiting: owner ? waiting(this.getState().gigs, sent).length : 0 };
+    const { owner, email, sent, edits } = this.meta;
+    return { owner, email, phase: this.phase, waiting: owner ? waiting(this.getState().gigs, sent, edits).length : 0 };
   }
 
   async signIn(raw, password) {
@@ -56,9 +56,16 @@ export class Account {
       let remote = must(await this.client.from('profiles').select('details').maybeSingle())?.details;
       const here = new Set(rows.map((r) => r.id)), gone = new Set(this.meta.sent.filter((id) => !here.has(id))); // deleted on another device
       if (gone.size) this.setState({ ...this.getState(), gigs: this.getState().gigs.filter((g) => !gone.has(gigId(g))) });
-      const there = [...rows.map((r) => r.id), ...await this.#push(waiting(this.getState().gigs, rows.map((r) => r.id)))];
+      const edits = Object.fromEntries(rows.filter((r) => r.details?.edited).map((r) => [r.id, r.details.edited]));
+      const fresh = this.getState().gigs.filter((g) => !here.has(gigId(g))), added = await this.#push(fresh);
+      for (const g of fresh) if (g.edited && added.includes(gigId(g))) edits[gigId(g)] = g.edited;
+      const there = [...here, ...added];
+      for (const g of waiting(this.getState().gigs.filter((x) => here.has(gigId(x))), there, edits)) {
+        const { id, details } = toRow(g), { error } = await this.client.from('gigs').update({ details }).eq('id', id);
+        if (!error) edits[id] = g.edited; else if (isOffline(error)) throw error; // anything else: it stays on the phone and tries again next time
+      }
       const cleared = gone.size && !rows.length; // the last record was deleted: targets start fresh everywhere
-      if (!cleared) this.note({ sent: there });
+      if (!cleared) this.note({ sent: there, edits });
       const saved = remote;
       if (cleared && remote) { const { forecast, ...rest } = remote; remote = { ...rest, progress: {} }; }
       const before = structuredClone(toProfile(this.getState())); // a copy: a tap changes the original while we wait
@@ -70,7 +77,7 @@ export class Account {
       const now = this.getState();
       const theirs = clean({ gigs: rows.flatMap((r) => { try { return [fromRow(r)]; } catch { return []; } }) }).gigs;
       this.setState(clean({ ...now, forecast: undefined, ...mergeProfile(before, toProfile(now), merged), names: now.names, gigs: mergeGigs(now.gigs, theirs) }));
-      this.note({ sent: there, base: merged });
+      this.note({ sent: there, edits, base: merged });
       return this.move('synced');
     } catch (e) { return this.move(isOffline(e) ? 'offline' : 'error'); }
   }
@@ -136,7 +143,7 @@ export class Account {
   }
   #forget() {
     for (const k of [KEY, SESSION, DRAFT]) this.storage.removeItem(k);
-    this.meta = { owner: null, email: '', sent: [], base: null };
+    this.meta = { owner: null, email: '', sent: [], edits: {}, base: null };
     this.setState(clean(null));
     this.move('idle');
   }

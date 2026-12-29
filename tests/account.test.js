@@ -28,6 +28,7 @@ function cloud() {
         maybeSingle: async () => (c.down ? { data: null, error: net } : { data: c.profiles[c.user] ? shuffled(c.profiles[c.user]) : null, error: null }) };
       return q;
     },
+    update: (more) => ({ eq: async (_, id) => { c.calls.push(['update', id]); if (c.down) return { error: net }; if (c.locked) return { error: { code: '42501', message: 'permission denied' } }; if (mine().has(id)) Object.assign(mine().get(id), structuredClone(more)); return { error: null }; } }),
     upsert: async (rows, opts) => {
       c.calls.push([table, opts]);
       if (c.down) return { error: net };
@@ -247,4 +248,25 @@ test('a server hiccup during a delete is not reported as "nothing was deleted"',
   c.from = (table) => ({ ...from(table), delete: () => ({ eq: async () => ({ error: { code: '42501', message: 'permission denied' } }) }) });
   assert.equal(await p.account.remove(p.state.gigs[0]), 'error');
   assert.equal(p.state.gigs.length, 1);
+});
+
+test('a corrected gig reaches the account and the other phone, once', async () => {
+  const c = cloud(), one = phone(c, { gigs: [gig(1), gig(2)] }), two = phone(c); await one.login(); await two.login();
+  one.state = { ...one.state, gigs: one.state.gigs.map((g) => (g.seed === 1 ? { ...g, reps: 99, edited: '2027-01-01T00:00:00.000Z' } : g)) };
+  assert.equal(one.account.status().waiting, 1);
+  assert.equal(await one.account.sync(), 'synced');
+  assert.equal(one.account.status().waiting, 0);
+  await two.account.sync(); await two.account.sync(); await one.account.sync();
+  assert.deepEqual([one, two].map((p) => p.state.gigs.map((g) => g.reps)), [[99, 24], [99, 24]]);
+  assert.equal(two.account.status().waiting, 0);
+  assert.equal(c.calls.filter(([t]) => t === 'update').length, 1);
+});
+test('a correction the account refuses stays on the phone and tries again', async () => {
+  const c = cloud(), p = phone(c, { gigs: [gig(1)] }); await p.login();
+  c.locked = true;
+  p.state = { ...p.state, gigs: [{ ...p.state.gigs[0], reps: 99, edited: '2027-01-01T00:00:00.000Z' }] };
+  assert.equal(await p.account.sync(), 'synced');
+  assert.deepEqual([p.state.gigs[0].reps, p.account.status().waiting], [99, 1]);
+  c.locked = false; await p.account.sync();
+  assert.deepEqual([[...c.gigs.a.values()][0].details.reps, p.account.status().waiting], [99, 0]);
 });
