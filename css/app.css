@@ -85,6 +85,13 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 #records .on svg{box-shadow:0 0 0 5px var(--yellow)}
 #records b{display:block;line-height:1.2;margin-top:8px;font-size:16px;overflow-wrap:anywhere}
 #records small{font-size:14px;color:#dcc3e6}
+#records>div:has(details[open]){grid-column:1/-1}
+#records>div:has(details[open])>[data-play]{width:calc(50% - 8px);max-width:210px}
+#records summary{min-height:44px;display:list-item;padding:12px 0;line-height:20px;font-weight:700;cursor:pointer}
+#records ul{list-style:none;margin:0 0 8px;padding:0}
+#records li{padding:8px 0;border-top:1px solid #ffffff22}
+#records li b{margin:0}
+#records li span{font-size:14px;color:#dcc3e6}
 #stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px}
 #stats b{display:block;font:400 clamp(24px,8vw,44px)/1.1 Bowlby,"Arial Black",sans-serif;color:var(--yellow)}
 #stats span{font-size:14px}
