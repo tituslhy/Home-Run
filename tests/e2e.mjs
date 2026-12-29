@@ -35,13 +35,14 @@ const shut = (page, id) => page.click(`#${id} [data-close]`);
 async function play(page, snap = () => {}) {
   await page.click('#play');
   const seen = new Set();
+  let asked = '';
   for (let i = 0; i < 120 && await page.locator('#encore').isHidden(); i++) {
     const label = await page.locator('#next').textContent();
     if (!label) { await page.waitForTimeout(300); continue; }
     if (label === 'Done early') await page.waitForTimeout(2900); // do at least one rep, come on
     assert.ok(await page.evaluate(() => document.getElementById('stage').getBoundingClientRect().bottom <= document.querySelector('.words').getBoundingClientRect().top), 'the dad stays above the words');
     if (!seen.has(label)) { seen.add(label); await page.waitForTimeout(700); await snap(`show-${label.replace(/\W+/g, '-')}`); }
-    if (await page.locator('#feel').isVisible()) await page.click('[data-feel=easy]');
+    if (await page.locator('#feel').isVisible()) { if (await page.locator('#asked').innerText() !== asked) { asked = await page.locator('#asked').innerText(); await page.fill('#didreps input', '10'); } await page.click('[data-feel=easy]'); }
     if (await page.locator('#next').textContent() !== label) continue; // it moved on by itself
     await page.click('#next', { timeout: 2000 }).catch(() => {});
     await page.waitForFunction(() => !document.getElementById('next').disabled || document.getElementById('show').hidden, null, { timeout: 15000 });
@@ -126,6 +127,43 @@ const jobs = {
     await page.fill('#backup', 'nonsense'); await page.click('#restore');
     assert.match(await text(page, 'settingsnote'), /doesn.t look like/);
     assert.equal(await page.locator('#records b b').count(), 0);
+  }),
+  // you did something other than what it said
+  honest: () => phone('honest', async (page, snap) => {
+    await page.addInitScript(() => { Math.random = () => 0.4; }); // opens with the dumbbell deadlift, 8 reps at 8 kg
+    await page.reload();
+    await page.click('#play');
+    await page.waitForTimeout(800);
+    for (const now of ['I\'m ready', 'Skip warm-up', 'I\'m ready', 'Done early']) {
+      await until(page, (t) => document.getElementById('next').textContent === t && !document.getElementById('next').disabled, now);
+      await page.click('#next');
+    }
+    await until(page, () => document.getElementById('next').textContent === 'Skip rest');
+    const reps = page.locator('#didreps input'), kg = page.locator('#didkg input');
+    assert.equal(await kg.inputValue(), '8');
+    await page.click('#didreps [data-by="1"]');
+    assert.equal(await reps.inputValue(), '2');
+    await kg.click();
+    await page.keyboard.type('12,5');
+    const left = await page.locator('#count').evaluate((e) => parseInt(e.innerText));
+    await page.waitForTimeout(6000); // the break waits for you
+    assert.ok(Math.abs(await page.locator('#count').evaluate((e) => parseInt(e.innerText)) - left) <= 3);
+    await reps.fill('10');
+    await snap('typing');
+    await page.click('#next'); // no need to put the keyboard away first
+    await until(page, () => document.getElementById('next').textContent === 'Done early');
+    await page.click('#next');
+    await until(page, () => !document.getElementById('feel').hidden);
+    assert.equal(await kg.inputValue(), '12.5'); // the next set already knows
+    await kg.fill('nonsense');
+    await reps.click();
+    assert.equal(await kg.inputValue(), '12.5');
+    await page.click('#pause'); await page.click('#leave');
+    await page.waitForSelector('#encore:not([hidden])');
+    const { gigs, progress } = await page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')));
+    assert.deepEqual(gigs[0].sets, [{ id: 'hinge', reps: 10, kg: 12.5 }, { id: 'hinge', reps: 1, kg: 12.5 }]);
+    assert.equal(gigs[0].reps, 11);
+    assert.deepEqual(progress.hinge, { reps: 10, kg: 12.5 });
   }),
   // iPhones sometimes cut the sound without telling anyone, and the whole show runs on the sound
   silence: () => phone('silence', async (page) => {

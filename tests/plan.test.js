@@ -265,3 +265,56 @@ test('the roadie waits for the coach to finish before giving up', () => {
   r.check(1, 0);
   for (let ms = 30; ms < 12000; ms += 30) assert.notEqual(r.check(1, ms, true), 'give up');
 });
+
+/** Plays on until the given kind of step. */
+const until = (s, type) => { for (let i = 0; i < 3000; i++) { const b = s.tick(); s.ready(); if (b.type === type) return b; } throw new Error(`never got to ${type}`); };
+const gymGig = (item, bpm = 96) => new Session({ ...makePlan({ minutes: 8, place: 'gym', knee: 0, seed: 3 }), bpm, items: [item, { id: 'pulldown', sets: 2, reps: 8, kg: 25 }] });
+
+test('what you really did replaces what was suggested, and a new weight carries over', () => {
+  const s = gymGig({ id: 'hinge', sets: 3, reps: 8, kg: 8 });
+  until(s, 'rest');
+  assert.deepEqual([s.reps, s.done.hinge, s.best.hinge], [8, 8, { reps: 8, kg: 8 }]);
+  s.correct(s.log.at(-1), { reps: 6 });
+  s.correct(s.log.at(-1), { kg: 12.5 });
+  assert.deepEqual([s.reps, s.done.hinge, s.best.hinge], [6, 6, { reps: 6, kg: 12.5 }]);
+  assert.deepEqual(s.steps.filter((x) => x.type === 'set').map((x) => x.kg), [8, 12.5, 12.5, 25, 25]);
+  until(s, 'done');
+  assert.deepEqual(s.log.map((e) => [e.id, e.reps, e.kg, e.open]), [['hinge', 6, 12.5, false], ['hinge', 8, 12.5, false], ['hinge', 8, 12.5, false], ['pulldown', 8, 25, false], ['pulldown', 8, 25, false]]);
+  assert.deepEqual(s.best.hinge, { reps: 8, kg: 12.5 });
+});
+
+test('corrections are per side, in seconds for holds, and never put kilos on a bodyweight move', () => {
+  const side = gymGig({ id: 'sidelift', sets: 2, reps: 8, kg: 0 });
+  until(side, 'rest');
+  assert.equal(side.reps, 16);
+  side.correct(side.log.at(-1), { reps: 10, kg: 40 });
+  assert.deepEqual([side.reps, side.best.sidelift], [20, { reps: 10, kg: 0 }]);
+  const hold = gymGig({ id: 'plank', sets: 2, reps: 8, kg: 0 });
+  until(hold, 'rest');
+  hold.correct(hold.log.at(-1), { reps: 42 });
+  assert.deepEqual([hold.log[0].seconds, hold.best.plank.reps], [42, 17]); // a bar is 2.5 seconds at 96
+});
+
+test('a set you say you did not do does not count', () => {
+  const s = gymGig({ id: 'hinge', sets: 2, reps: 8, kg: 8 });
+  until(s, 'rest');
+  s.correct(s.log.at(-1), { reps: 0 });
+  assert.deepEqual([s.reps, s.done, s.best], [0, {}, {}]);
+});
+
+test('typing holds the break, even when the count-in has begun, and lets go cleanly', () => {
+  const s = gymGig({ id: 'hinge', sets: 2, reps: 8, kg: 8 });
+  until(s, 'rest');
+  let b;
+  do b = s.tick(); while (b.type !== 'count');
+  s.held = true;
+  for (let i = 0; i < 50; i++) { b = s.tick(); assert.deepEqual([b.type, b.held], ['rest', true]); }
+  s.held = false;
+  assert.deepEqual([s.tick().type, s.tick().type], ['count', 'set']);
+  until(s, 'ready');
+  s.go = false; s.held = true;
+  for (let i = 0; i < 50; i++) assert.equal(s.tick().type, 'ready');
+  s.ready(); // "I'm ready" beats a forgotten keyboard
+  assert.equal(s.tick().type, 'count');
+  assert.equal(s.tick().type, 'set'); // and nothing holds a set
+});

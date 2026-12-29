@@ -177,13 +177,13 @@ function paintBody(g, group, cam, o) {
 const viewOf = (m, view) => (VIEWS[view] ? view : m.views?.[0] || 'side');
 const sizes = new Map();
 /** The space a move takes up over a whole rep, so it can be centred and never cut off. Floor is y = 0. */
-export function space(m, view, withProps = true) {
+export function space(m, view, withProps = true, still = false) {
   view = viewOf(m, view);
-  const key = `${m.id} ${view} ${withProps}`;
+  const key = `${m.id} ${view} ${withProps} ${still}`;
   if (!sizes.has(key)) {
     const cam = cameras[view], xs = [], ys = [];
     const take = (v, r) => { const x = dot(v, cam.right), y = -dot(v, cam.up); xs.push(x - r, x + r); ys.push(y - r, y + r); };
-    for (let t = 0; t < 8; t += 0.25) {
+    for (let t = 0; t < (still ? 0.25 : 8); t += 0.25) {
       const p = poseFor(m, t % 4, t);
       take(p.head, 13);
       for (const j of [...p.sh, ...p.el, ...p.ha, ...p.hj, ...p.kn, ...p.ft, ...p.toe]) take(j, 5);
@@ -207,7 +207,7 @@ export function exercise(g, x, y, scale, m, beat, total, { view, who = DAD, flip
 }
 /** Fits a move into a rectangle, standing on its bottom edge. */
 export function fitted(g, r, m, beat, total, opt = {}, most = 3.4) {
-  const s = space(m, opt.view, opt.props !== false), k = Math.min(most, r.w / (s.x1 - s.x0), r.h / (s.y1 - s.y0)), mid = ((s.x0 + s.x1) / 2) * (opt.flip ? -1 : 1);
+  const s = space(m, opt.view, opt.props !== false), k = Math.min(most, r.w / (s.x1 - s.x0), r.h / (s.y1 - s.y0)), at = opt.still ? space(m, opt.view, opt.props !== false, true) : s, mid = ((at.x0 + at.x1) / 2) * (opt.flip ? -1 : 1); // same size either way, but centred on the pose he is holding
   exercise(g, r.x + r.w / 2 - mid * k, r.y + r.h - s.y1 * k, k, m, beat, total, opt);
   return k;
 }

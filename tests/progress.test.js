@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { byId } from '../js/moves.js';
 import { adapt, makePlan, rng, target } from '../js/plan.js';
-import { bank, cameTrue, forecast, heatOf, proof, room, suggest, heatAt, journey, roomAt } from '../js/progress.js';
+import { bank, did, reading, cameTrue, forecast, heatOf, proof, room, suggest, heatAt, journey, roomAt } from '../js/progress.js';
 import { DRAFT, saveDraft, takeDraft } from '../js/store.js';
 import { Session } from '../js/session.js';
 
@@ -99,7 +99,7 @@ test('a session remembers the best set of each move', () => {
 test('everything the app loads is packed for offline', async () => {
   const { readFileSync, readdirSync, existsSync } = await import('node:fs');
   const root = new URL('../', import.meta.url);
-  const files = [...readFileSync(new URL('sw.js', root), 'utf8').matchAll(/'([\w./-]+\.\w+)'/g)].map((m) => m[1]);
+  const files = [...readFileSync(new URL('sw.js', root), 'utf8').split('const FILES')[1].matchAll(/'([\w./-]+\.\w+)'/g)].map((m) => m[1]);
   for (const f of files) assert.ok(existsSync(new URL(f, root)), f);
   for (const f of readdirSync(new URL('js/', root))) assert.ok(files.includes(`js/${f}`), f);
 });
@@ -190,4 +190,31 @@ test('two minutes of trying it out does not count as having played today', () =>
   const s = (sec) => suggest({ gigs: [gig(day(3, 7), 8, { seconds: sec })], now: day(3, 20) }).why;
   assert.doesNotMatch(s(110), /Already played/);
   assert.match(s(300), /Already played/);
+});
+
+test('next time starts from what you did, then how it felt nudges it', () => {
+  const next = (sets, feels = {}) => { const state = { gigs: [], progress: { hinge: { reps: 8, kg: 10 } } }; bank(state, { record: gig(MON, 8, { moves: ['hinge'], sets: sets.map(([reps, kg, open]) => ({ id: 'hinge', reps, kg, ...(open && { open }) })) }), feels }); return state.progress.hinge; };
+  assert.deepEqual(next([[6, 10]]), { reps: 6, kg: 10 });
+  assert.deepEqual(next([[6, 10]], { hinge: 'easy' }), { reps: 8, kg: 10 });
+  assert.deepEqual(next([[8, 10], [10, 12.5], [6, 12.5]]), { reps: 10, kg: 12.5 }); // one tired set doesn't drag you down
+  assert.deepEqual(next([[3, 20], [9, 12]]), { reps: 9, kg: 12 }); // too heavy, so you went lighter
+  assert.deepEqual(next([[30, 10]]), { reps: 14, kg: 10 });
+  assert.deepEqual(next([[8, 10], [2, 10, true]]), { reps: 8, kg: 10 });
+  assert.deepEqual(next([[2, 10, true]]), { reps: 8, kg: 10 }); // the gig ended mid-set: that says nothing about you
+  assert.equal(did(undefined, 'hinge'), null);
+  assert.equal(did([{ id: 'hinge', reps: '<img>', kg: 1 }, null], 'hinge'), null);
+});
+
+test('typed numbers: a comma is fine, nonsense changes nothing', () => {
+  const kg = { min: 0.5, max: 500 }, reps = { min: 0, max: 200, whole: true };
+  assert.deepEqual(['12.5', '12,5', ' 8 ', '', 'abc', '-3', '9999', '0', '1e2'].map((t) => reading(t, kg)), [12.5, 12.5, 8, null, null, null, null, null, null]);
+  assert.deepEqual(['0', '12', '8.5', ''].map((t) => reading(t, reps)), [0, 12, null, null]);
+});
+
+test('the version on the home screen is the version phones download', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const { version } = JSON.parse(read('package.json'));
+  assert.equal(read('index.html').match(/id="version">v([^<]+)</)[1], version);
+  assert.equal(read('sw.js').match(/VERSION = 'dad-band-([^']+)'/)[1], version);
 });

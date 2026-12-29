@@ -18,6 +18,8 @@ test('merging keeps every gig once, oldest first', () => {
 test('a gig survives the trip to the account and back', () => {
   const back = fromRow(JSON.parse(JSON.stringify(toRow(gig(1)))));
   assert.deepEqual(back, gig(1));
+  const sets = [{ id: 'clam', reps: 12, kg: 0 }];
+  assert.deepEqual(fromRow(toRow(gig(1, { sets }))).sets, sets);
   assert.equal(clean({ gigs: [fromRow({ ...toRow(gig(1)), played_at: '2026-12-01T08:00:00+00:00' })] }).gigs[0].date, gig(1).date);
 });
 test('only gigs the account has not got are waiting', () => {

@@ -40,7 +40,7 @@ export function suggest({ gigs, knee = 0, place = 'gym', now = new Date() }) {
 /** Holds are counted in bars, and a bar is longer in a slow song. */
 export const holdSeconds = (bars, bpm) => Math.round((bars * 240) / bpm / 5) * 5;
 
-const better = (a, b) => b.kg > a.kg || (b.kg === a.kg && b.reps > a.reps);
+export const better = (a, b) => b.kg > a.kg || (b.kg === a.kg && b.reps > a.reps);
 const growth = (a, b) => (b.kg > a.kg ? 1 + b.kg / a.kg : b.reps / a.reps);
 const biggest = (list) => list.filter((x) => better(x.from, x.to)).sort((x, y) => growth(y.from, y.to) - growth(x.from, x.to))[0] || null;
 
@@ -132,8 +132,27 @@ export function cameTrue(f, gigs, now = new Date()) {
   return { due: true, reps: reps >= f.reps ? reps : 0 };
 }
 
-/** Adds a gig to your records, and lets how it felt set the next targets. */
+/** What you did, for next time: the weight you ended on, and your best set at it. A set the gig ended in the middle of says nothing. */
+export function did(sets, id) {
+  const list = (Array.isArray(sets) ? sets : []).filter((s) => s?.id === id && !s.open && s.reps > 0 && Number.isFinite(s.reps) && Number.isFinite(s.kg));
+  if (!list.length) return null;
+  const { kg } = list.at(-1);
+  return { reps: Math.max(...list.filter((s) => s.kg === kg).map((s) => s.reps)), kg };
+}
+/** A number somebody typed, or null if it isn't one we can use. */
+export function reading(text, { min = 0, max, whole = false }) {
+  const t = String(text).trim().replace(',', '.');
+  if (!(whole ? /^\d+$/ : /^(\d+\.?\d*|\.\d+)$/).test(t)) return null;
+  const n = Math.round(Number(t) * 100) / 100;
+  return n >= min && n <= max ? n : null;
+}
+
+/** Adds a gig to your records. The next targets start from what you did, and how it felt nudges them. */
 export function bank(state, { record, feels }) {
-  for (const id of record.moves) if (byId[id]?.reps) state.progress = feels[id] ? adapt(byId[id], state.progress, feels[id]) : { ...state.progress, [id]: state.progress[id] || target(byId[id], state.progress) };
+  for (const id of record.moves) {
+    if (!byId[id]?.reps) continue;
+    const real = did(record.sets, id), now = real ? { ...state.progress, [id]: real } : state.progress;
+    state.progress = feels[id] ? adapt(byId[id], now, feels[id]) : { ...now, [id]: target(byId[id], now) };
+  }
   state.gigs.push(record);
 }

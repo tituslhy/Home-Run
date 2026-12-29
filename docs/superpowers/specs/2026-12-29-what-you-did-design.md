@@ -25,4 +25,4 @@ should start from what you really did. Approved by the owner on 2026-12-29.
 ## Builder's calls
 - "What you did" is the weight you ended on, with your best set at that weight. One tired last set doesn't drag you down.
 - A set cut off by ending the gig doesn't change next time, because you never got to finish it.
-- While you rest, the countdown moves to the left so the dad keeps the middle of a smaller stage.
+- While you rest, the countdown is a bit smaller, so the dad keeps his room. Short phones also hide the band line-up.

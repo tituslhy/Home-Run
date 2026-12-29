@@ -1,6 +1,6 @@
 import { byId } from './moves.js';
 import { makePlan, swapFor } from './plan.js';
-import { bank, cameTrue, forecast, heatAt, holdSeconds, journey, proof, room, roomAt, suggest } from './progress.js';
+import { bank, cameTrue, forecast, heatAt, holdSeconds, journey, proof, reading, room, roomAt, suggest } from './progress.js';
 import { BAND, Clock, Roadie, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
@@ -369,7 +369,7 @@ function onBar(b) { // a new bar has just become audible
   }
   if (b.type === 'set' || b.type === 'warm') { gig.hype = Math.min(1, gig.hype + 0.08); if (b.type === 'set' && !b.turning) buzz(18); }
 
-  const fresh = b.bar === 0 && b.type !== 'count';
+  const fresh = b.bar === 0 && b.type !== 'count' && !b.held;
   if (fresh) {
     $('what').textContent = { cool: 'Slow it down', done: '' }[s.type] ?? label(m);
     $('cue').textContent = s.type === 'cool' ? copy.COOL : cue;
@@ -379,10 +379,11 @@ function onBar(b) { // a new bar has just become audible
     $('ow').style.visibility = s.item < 0 ? 'hidden' : '';
     $('next').disabled = false;
     $('next').textContent = { ready: 'I\'m ready', warm: 'Skip warm-up', set: 'Done early', rest: 'Skip rest', cool: 'Skip', done: '' }[s.type];
-    const resting = s.type === 'rest' || (s.type === 'ready' && s.item > 0 && gig.last);
+    const resting = gig.last && (s.type === 'rest' || (s.type === 'ready' && s.item > 0) || s.type === 'cool');
+    if (!resting) putDown();
     $('feel').hidden = !resting;
-    if (resting) $('feel').firstElementChild.textContent = `${label(byId[gig.last])}: how was that?`;
-    if (resting) for (const x of $('feel').querySelectorAll('button')) x.classList.toggle('on', gig.feels[gig.last] === x.dataset.feel);
+    $('show').classList.toggle('resting', !!resting);
+    if (resting) showDid();
   }
   if (b.type === 'ready' && fresh) {
     const it = plan2()[s.item];
@@ -422,6 +423,7 @@ $('turn').onclick = () => { if (gig?.now) { gig.view++; nameView(); } };
 
 $('next').onclick = () => { // everything lands on the beat, so show that the tap was heard
   if (!gig?.now) return;
+  putDown();
   gig.session.skip(gig.now.step);
   $('next').disabled = true;
   $('next').textContent = 'On the beat...';
@@ -440,8 +442,54 @@ $('feel').onclick = (e) => {
   for (const x of $('feel').querySelectorAll('button')) x.classList.toggle('on', x === e.target);
   buzz(12);
 };
+
+// What you really did in the set that just ended. It starts out as what the app counted.
+const spec = (box, m) => (box === 'didkg' ? { min: 0.5, max: 500 } : { min: 0, max: m.hold ? 600 : 200, whole: true });
+const didNow = (box, e, m) => (box === 'didkg' ? e.kg : m.hold ? e.seconds ?? holdSeconds(e.reps, gig.session.plan.bpm) : e.reps);
+function showDid() {
+  const e = gig.session.log.at(-1), m = byId[e.id];
+  $('asked').textContent = `${label(m)}: what did you do?`;
+  for (const [box, unit, less, more] of [
+    ['didreps', m.hold ? 'seconds' : m.sides ? 'reps a side' : 'reps', 'Less', 'More'],
+    ['didkg', m.pair ? 'kg a hand' : 'kg', 'Lighter', 'Heavier'],
+  ]) {
+    const input = $(box).querySelector('input'), [down, up] = $(box).querySelectorAll('button');
+    $(box).hidden = box === 'didkg' && !m.kg;
+    $(box).querySelector('span').textContent = unit;
+    input.setAttribute('aria-label', `${label(m)}, ${unit}`);
+    down.setAttribute('aria-label', less); up.setAttribute('aria-label', more);
+    if (input !== document.activeElement) { input.value = didNow(box, e, m); input.removeAttribute('aria-invalid'); }
+  }
+  for (const x of $('feel').querySelectorAll('[data-feel]')) x.classList.toggle('on', gig.feels[e.id] === x.dataset.feel);
+}
+const putDown = () => { if ($('feel').contains(document.activeElement)) document.activeElement.blur(); }; // iPhones keep the keyboard up when you tap a button
+for (const box of ['didreps', 'didkg']) {
+  const input = $(box).querySelector('input'), key = box === 'didkg' ? 'kg' : 'reps';
+  const last = () => { const e = gig?.session.log.at(-1); return e && [e, byId[e.id]]; };
+  input.onfocus = () => { if (gig) gig.session.held = true; input.select(); };
+  input.oninput = () => { // saved as you type, so nothing is lost if the phone interrupts
+    const [e, m] = last() || [];
+    if (!e) return;
+    const n = reading(input.value, spec(box, m));
+    input.setAttribute('aria-invalid', n === null && input.value !== '');
+    if (n !== null) gig.session.correct(e, { [key]: n });
+  };
+  input.onblur = () => { if (gig) { gig.session.held = false; showDid(); } scrollTo(0, 0); };
+  input.onkeydown = (ev) => { if (ev.key === 'Enter') input.blur(); };
+  $(box).onclick = (ev) => {
+    const by = +ev.target.dataset.by, [e, m] = last() || [];
+    if (!by || !e) return;
+    putDown();
+    const { min, max } = spec(box, m), now = didNow(box, e, m);
+    const size = box === 'didkg' ? (now < 15 || (by < 0 && now <= 15) ? 1 : 2.5) : m.hold ? 5 : 1; // the same steps the app takes
+    gig.session.correct(e, { [key]: Math.min(max, Math.max(min, now + by * size)) });
+    showDid();
+    buzz(12);
+  };
+}
 function pause() {
   if (!gig || gig.clock.paused || gig.over) return;
+  putDown();
   gig.clock.pause();
   coach.hush();
   ctx.suspend();
@@ -512,6 +560,7 @@ function drawShow(dt, t) {
   g.fillStyle = gig.flash > 0 ? C.yellow : working ? C.pink : '#6b3490';
   g.beginPath(); g.ellipse(cx, floor + 4, Math.min(w * 0.42, 210) * (1 + pulse * 0.03), 19, 0, 0, 7); g.fill();
 
+  const girls = plan.place === 'girls' && b.type !== 'cool';
   const digits = parseFloat(getComputedStyle($('count')).fontSize) * 0.9 + 34; // keep clear of the number
   if (b.type === 'cool') { // the breathing circle is the whole show
     const k = breath(total), R = Math.min(w, h) * (0.12 + 0.2 * k);
@@ -522,7 +571,7 @@ function drawShow(dt, t) {
   if (shown && b.type !== 'done') {
     const live = working || b.type === 'cool' || b.type === 'ready' || b.type === 'rest' || b.type === 'count';
     const q = b.type === 'rest' ? 0 : beat;
-    const girls = plan.place === 'girls' && b.type !== 'cool', still2 = b.type === 'rest', now = live && !still2;
+    const still2 = b.type === 'rest', now = live && !still2;
     const view = shown.views[gig.view % shown.views.length], flip = b.type === 'set' && b.side === 1;
     if (girls) {
       const hop = working ? Math.abs(Math.sin(total * Math.PI / 2)) * 9 : 0, kid = Math.min(2.6, (h - 40 - digits) / 104);
@@ -530,7 +579,7 @@ function drawShow(dt, t) {
       exercise(g, w * 0.87, floor - 2 - (hop ? 9 - hop : 0), kid, byId.march, q, total + 1, { t, who: LITTLE, view: 'front' });
     }
     const wide = girls ? w * 0.56 : w - 20, r = { x: (w - wide) / 2, y: digits, w: wide, h: floor + 6 - digits };
-    fitted(g, r, shown, now ? q : 0, now ? total : 0, { t, view, flip, sweat: still2 ? 1 : s.last ? 0.8 : 0, smile: !(b.type === 'set' && s.bars - b.bar <= 2) }, b.type === 'cool' ? 1.6 : 3.4);
+    fitted(g, r, shown, now ? q : 0, now ? total : 0, { t, view, flip, still: still2, sweat: still2 ? 1 : s.last ? 0.8 : 0, smile: !(b.type === 'set' && s.bars - b.bar <= 2) }, b.type === 'cool' ? 1.6 * Math.min(1, h / 430) : 3.4);
   }
   crowd(g, w, h + 12, t, gig.hype, '#170720', 0.8);
   gig.bits = drawBits(g, w, h, gig.bits, dt);
@@ -542,7 +591,7 @@ function drawShow(dt, t) {
     else { num = b.rep; sub = `of ${s.reps}${m.sides ? (b.side ? ', side two' : ', side one') : ''}`; }
     if (s.sets > 1 && !b.turning) sub += `. Set ${s.set} of ${s.sets}`;
   } else if (b.type === 'count') num = 4 - Math.floor(beat) || 1;
-  else if (b.type === 'rest') { num = Math.ceil((s.bars - b.bar - beat / 4) * spb * 4); sub = 'rest'; }
+  else if (b.type === 'rest') { num = Math.ceil((s.bars - b.bar - (b.held ? 0 : beat / 4)) * spb * 4); sub = b.held ? 'waiting for you' : 'rest'; }
   else if (b.type === 'warm') { num = Math.ceil((s.bars - b.bar - beat / 4) * spb * 4); sub = 'warm-up'; }
   else if (b.type === 'ready' && s.item >= 0 && !m.kit) sub = 'Starting in a moment';
   if (gig.shout && ctx.currentTime < gig.shout.until) sub = gig.shout.text;
@@ -558,6 +607,8 @@ function drawShow(dt, t) {
 }
 
 function endShow() {
+  putDown();
+  $('show').classList.remove('resting');
   clearInterval(gig?.timer);
   gig = null;
   coach.hush();
@@ -587,7 +638,7 @@ function recordNow() {
   return {
     date: new Date(gig.clock.began).toISOString(), title: gig.title, seed: p.seed, bpm: p.bpm, layers: s.layers.length ? [...s.layers] : ['drums'], moves: done, reps: s.reps,
     seconds: Math.round(gig.clock.seconds()), place: p.place, knee: p.knee,
-    minutes: p.minutes, best: { ...s.best }, feels: done.map((id) => gig.feels[id]).filter(Boolean),
+    minutes: p.minutes, best: { ...s.best }, sets: s.log.map(({ id, reps, kg, seconds, open }) => ({ id, reps, kg, ...(seconds !== undefined && { seconds }), ...(open && { open }) })), feels: done.map((id) => gig.feels[id]).filter(Boolean),
   };
 }
 function finish() {
