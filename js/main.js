@@ -1,5 +1,5 @@
 import { byId } from './moves.js';
-import { makePlan, swapFor } from './plan.js';
+import { makePlan, swapFor, SWITCH_BARS } from './plan.js';
 import { bank, cameTrue, forecast, heatAt, holdSeconds, journey, proof, reading, room, roomAt, suggest } from './progress.js';
 import { BAND, Clock, Roadie, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
@@ -587,7 +587,7 @@ function drawShow(dt, t) {
   // the big number
   let num = '', sub = '';
   if (b.type === 'set') {
-    if (m.hold) { num = Math.max(1, Math.ceil((s.bars - b.bar - beat / 4) * spb * 4)); sub = 'seconds'; } else if (b.turning) sub = 'Turn over. Other side next.';
+    if (m.hold) { num = Math.max(1, Math.ceil((s.bars - b.bar - beat / 4) * spb * 4)); sub = 'seconds'; } else if (b.turning) { num = Math.ceil((s.reps + SWITCH_BARS - b.bar - beat / 4) * spb * 4); sub = 'Turn over. Other side next.'; }
     else { num = b.rep; sub = `of ${s.reps}${m.sides ? (b.side ? ', side two' : ', side one') : ''}`; }
     if (s.sets > 1 && !b.turning) sub += `. Set ${s.set} of ${s.sets}`;
   } else if (b.type === 'count') num = 4 - Math.floor(beat) || 1;

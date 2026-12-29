@@ -128,6 +128,21 @@ const jobs = {
     assert.match(await text(page, 'settingsnote'), /doesn.t look like/);
     assert.equal(await page.locator('#records b b').count(), 0);
   }),
+  // turning over: the voice cuts the sound there too, and the count has to carry on to side two
+  sides: () => phone('sides', async (page, snap) => {
+    await page.addInitScript(() => { Math.random = () => 0.1; speechSynthesis.speak = (u) => { if (/switch/i.test(u.text)) window.sound.suspend(); setTimeout(() => u.onend?.(), 1200); }; }); // opens with the side leg lift
+    await page.reload();
+    await page.click('#play');
+    await page.waitForTimeout(800);
+    for (const now of ['I\'m ready', 'Skip warm-up', 'I\'m ready']) {
+      await until(page, (t) => document.getElementById('next').textContent === t && !document.getElementById('next').disabled, now);
+      await page.click('#next');
+    }
+    await until(page, () => /^8\s*of 8, side one/.test(document.getElementById('count').innerText));
+    await until(page, () => /^[1-5]\s*Turn over/.test(document.getElementById('count').innerText)); // counting down, so it never looks stuck
+    await snap('turn');
+    await until(page, () => /^2\s*of 8, side two/.test(document.getElementById('count').innerText));
+  }),
   // you did something other than what it said
   honest: () => phone('honest', async (page, snap) => {
     await page.addInitScript(() => { Math.random = () => 0.4; }); // opens with the dumbbell deadlift, 8 reps at 8 kg
