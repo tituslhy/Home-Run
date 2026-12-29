@@ -3,7 +3,7 @@ import { byId } from './moves.js';
 
 const KEY = 'dadband.v1';
 const fresh = () => ({
-  gigs: [], progress: {}, prefs: { minutes: 8, place: 'gym' },
+  v: 2, gigs: [], progress: {}, prefs: { minutes: 8, place: 'gym' },
   mild: false, voice: true, names: { big: 'Big One', little: 'Little One' },
 });
 
@@ -13,7 +13,9 @@ export const clean = (raw) => { // tolerate old, partial or hand-edited saves
   const gigs = Array.isArray(raw.gigs) ? raw.gigs.filter((g) => g && Number.isFinite(g.seed) && Number.isFinite(g.bpm) && Array.isArray(g.layers) && Array.isArray(g.moves) && !Number.isNaN(Date.parse(g.date))) : [];
   const progress = Object.fromEntries(Object.entries(raw.progress || {}) // numbers for moves we know, nothing else
     .filter(([id, p]) => Object.hasOwn(byId, id) && Number.isFinite(p?.reps) && Number.isFinite(p.kg ?? 0)).map(([id, p]) => [id, { reps: p.reps, kg: p.kg ?? 0 }]));
-  return { ...f, ...raw, gigs, progress, prefs: { ...f.prefs, ...raw.prefs }, names: { ...f.names, ...raw.names } };
+  // Before v2 a plank started at 8 bars, about 20 seconds. Anyone who managed that starts at the new 12.
+  if (!(raw.v >= 2) && progress.plank?.reps >= 8) progress.plank.reps = Math.max(progress.plank.reps, byId.plank.reps[0]);
+  return { ...f, ...raw, v: 2, gigs, progress, prefs: { ...f.prefs, ...raw.prefs }, names: { ...f.names, ...raw.names } };
 };
 export function load() {
   try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch { return fresh(); }

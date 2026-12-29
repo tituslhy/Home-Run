@@ -13,7 +13,8 @@ export function rng(seed) { // mulberry32
 }
 
 export const barSeconds = (bpm) => 240 / bpm; // one rep is one bar
-export const REST = 24; // seconds between sets
+const REST = { 8: [24, 24], 15: [45, 60], 25: [45, 60] }; // seconds between sets: at least, and at most when there is time to spare
+const SETS = [3, 4]; // the most you do of one move: at first, and with a few gigs behind you
 export const READY_BARS = 7; // floor moves start themselves after this, plus one bar of count-in
 export const SWITCH_BARS = 2; // time to turn over between sides
 export const COOL_BARS = 16; // four breaths of four bars
@@ -57,7 +58,7 @@ export function adapt(move, progress, feel) {
 
 export function seconds(plan) {
   const bar = barSeconds(plan.bpm);
-  const work = plan.items.reduce((t, it) => t + setup(byId[it.id], bar) + it.sets * setBars(byId[it.id], it.reps) * bar + (it.sets - 1) * REST, 0);
+  const work = plan.items.reduce((t, it) => t + setup(byId[it.id], bar) + it.sets * setBars(byId[it.id], it.reps) * bar + (it.sets - 1) * plan.restBars * bar, 0);
   return plan.warm.seconds + work + plan.coolBars * bar;
 }
 
@@ -89,9 +90,11 @@ export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {},
   }
 
   const warm = knee < 2 ? pool.filter((m) => m.slot === 'warm' && m.knee < 2) : [byId.swings]; // get the legs warm whenever the knee allows
+  const bpm = 88 + Math.floor(rand() * 7) * 2, bar = barSeconds(bpm);
+  const [short, long] = REST[minutes].map((s) => Math.round(s / bar));
   const plan = {
-    seed, minutes, place, knee, later,
-    bpm: 88 + Math.floor(rand() * 7) * 2,
+    seed, minutes, place, knee, later, bpm,
+    restBars: short,
     warm: { id: warm[Math.floor(rand() * warm.length)].id, seconds: WARM[minutes] },
     coolBars: COOL_BARS,
     items: picks.map((m) => ({ id: m.id, sets: 1, ...target(m, progress) })),
@@ -100,15 +103,17 @@ export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {},
   for (let added = true; added;) {
     added = false;
     for (const it of plan.items) {
-      if (it.sets >= 6) continue;
+      if (it.sets >= SETS[+later]) continue;
       it.sets++;
       if (seconds(plan) > minutes * 60) it.sets--;
       else added = true;
     }
   }
-  // Spare time is a longer warm-up, up to a point. After that it is a few more slow breaths.
+  // Spare time is longer breaks first, then a longer warm-up, up to a point. After that it is a few more slow breaths.
+  const breaks = plan.items.reduce((n, it) => n + it.sets - 1, 0);
+  if (breaks) plan.restBars = Math.min(long, short + Math.max(0, Math.floor((minutes * 60 - seconds(plan)) / (breaks * bar))));
   plan.warm.seconds += Math.max(0, minutes * 60 - seconds(plan));
-  const breath = 4 * barSeconds(plan.bpm), more = Math.max(0, Math.floor((plan.warm.seconds - WARM_MOST) / breath));
+  const breath = 4 * bar, more = Math.max(0, Math.floor((plan.warm.seconds - WARM_MOST) / breath));
   plan.coolBars += more * 4;
   plan.warm.seconds -= more * breath;
   return plan;

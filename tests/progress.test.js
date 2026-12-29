@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { byId } from '../js/moves.js';
 import { adapt, makePlan, rng, target } from '../js/plan.js';
 import { bank, did, reading, cameTrue, forecast, heatOf, proof, room, suggest, heatAt, journey, roomAt } from '../js/progress.js';
-import { DRAFT, saveDraft, takeDraft } from '../js/store.js';
+import { clean, DRAFT, saveDraft, takeDraft } from '../js/store.js';
 import { Session } from '../js/session.js';
 
 const MON = new Date(2026, 11, 28, 9), day = (n, h = 9) => new Date(2026, 11, 28 + n, h);
@@ -145,7 +145,6 @@ test('proof for a hold compares seconds, because every song has its own tempo', 
 });
 
 test('a tampered backup cannot smuggle anything in through your progress', async () => {
-  const { clean } = await import('../js/store.js');
   const evil = '<img src=x onerror=alert(1)>';
   const { progress } = clean({ gigs: [], progress: { bridge: { reps: evil, kg: 0 }, press: { reps: 10, kg: evil }, plank: null, [evil]: { reps: 9, kg: 0 }, pulldown: { reps: 12, kg: 27.5, x: evil } } });
   assert.deepEqual(progress, { pulldown: { reps: 12, kg: 27.5 } });
@@ -217,4 +216,13 @@ test('the version on the home screen is the version phones download', async () =
   const { version } = JSON.parse(read('package.json'));
   assert.equal(read('index.html').match(/id="version">v([^<]+)</)[1], version);
   assert.equal(read('sw.js').match(/VERSION = 'dad-band-([^']+)'/)[1], version);
+});
+
+test('a plank saved at the old 20 second start moves up to the new one, once', () => {
+  const plank = (reps, more) => clean({ progress: { plank: { reps, kg: 0 } }, ...more });
+  assert.deepEqual([8, 10, 11, 14].map((n) => plank(n).progress.plank.reps), [12, 12, 12, 14]);
+  assert.equal(plank(6).progress.plank.reps, 6); // 20 seconds was already brutal
+  const now = plank(8);
+  now.progress.plank.reps = 10; // the new start was brutal
+  assert.equal(clean(JSON.parse(JSON.stringify(now))).progress.plank.reps, 10);
 });

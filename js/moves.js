@@ -72,7 +72,7 @@ export const MOVES = [
   // core
   { id: 'deadbug', name: 'Dead bug', slot: 'core', at: ['gym', 'home', 'girls'], knee: 2, reps: [8, 16], prop: 'mat', views: ['side', 'top'],
     cue: 'Reach one arm back and the opposite leg out, then swap. Each reach is one rep.', watch: 'Lower back stays on the floor. Smaller reaches are fine.', kids: 'Upside-down beetle', kidsCue: 'Oh no! A beetle on its back! Wiggle wiggle!' },
-  { id: 'plank', name: 'Plank', slot: 'core', at: ['gym', 'home', 'girls'], knee: 1, reps: [8, 18], hold: true, prop: 'mat', views: ['side', 'top'],
+  { id: 'plank', name: 'Plank', slot: 'core', at: ['gym', 'home', 'girls'], knee: 1, reps: [12, 18], hold: true, prop: 'mat', views: ['side', 'top'],
     cue: 'Hold it. Breathe. Swearing counts as breathing.', watch: 'Elbows under shoulders, hips level.', kids: 'The drawbridge', kidsCue: 'Papa is a drawbridge. Drive a toy car underneath!' },
   { id: 'carry', pair: true, name: 'Farmer carry', slot: 'core', at: ['gym'], knee: 1, reps: [10, 18], hold: true, kg: 12, kit: true, prop: 'dumbbells', loop: true, views: ['front', 'side'],
     cue: 'Two heavy things, walk tall. Basically grocery day.', watch: 'Shoulders level, small steps.' },
