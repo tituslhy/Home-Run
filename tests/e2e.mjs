@@ -144,6 +144,23 @@ const jobs = {
     await page.waitForTimeout(3000);
     assert.equal(await page.evaluate(() => window.sound.state), 'suspended'); // a pause you asked for stays a pause
   }),
+  // what many iPhones do: the moment the coach speaks, the music dies. Halfway is his first line in a set.
+  // The shuffle is pinned to open with a two-legged move, because one-sided moves have no halfway line.
+  halfway: () => phone('halfway', async (page, snap) => {
+    await page.addInitScript(() => { Math.random = () => 0.4; window.said = []; speechSynthesis.speak = (u) => { if (!u.text.trim()) return; window.said.push(u.text); window.sound.suspend(); setTimeout(() => u.onend?.(), 1200); }; });
+    await page.reload();
+    await page.click('#play');
+    await page.waitForTimeout(800);
+    for (const [now, tap] of [['I\'m ready', 1], ['Skip warm-up', 1], ['I\'m ready', 1], ['Done early', 0]]) {
+      await until(page, (t) => document.getElementById('next').textContent === t && !document.getElementById('next').disabled, now);
+      if (tap) await page.click('#next');
+    }
+    await until(page, () => /^5\s*half/i.test(document.getElementById('count').innerText)); // rep five, in writing
+    await snap('five');
+    await until(page, () => /^8/.test(document.getElementById('count').innerText));
+    assert.equal(await page.evaluate(() => window.said.length), 1);
+    assert.ok(await page.locator('#paused').isHidden());
+  }),
 };
 const only = process.env.ONLY;
 try { await Promise.all((only ? [jobs[only]] : Object.values(jobs)).map((j) => j())); } finally { await browser.close(); }

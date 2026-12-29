@@ -32,6 +32,7 @@ function wake() {
     ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
     band = new Band(ctx);
     coach = new Coach(band);
+    coach.show = (text) => { if (gig?.now?.type === 'set') gig.shout = { text, until: ctx.currentTime + 2 }; }; // between sets the words are on screen already
   }
   coach.on = state.voice;
   return ctx.resume();
@@ -450,6 +451,7 @@ function pause() {
 /** The same as pausing and going back on stage by hand, without the hands. */
 function restart() {
   const mine = gig;
+  if (coach.talking()) coach.loseVoice();
   ctx.suspend().catch(() => {});
   setTimeout(() => { if (gig === mine && !gig.clock.paused) ctx.resume().catch(() => {}); }, 150);
 }
