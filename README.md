@@ -37,6 +37,7 @@ After the first visit it works with no signal, which is handy in a basement gym.
 - **The knee gets a vote.** Grumbly drops the squats. Angry leaves arms, core and easy hips. During a gig, *Knee says no* swaps the leg work out and keeps it out.
 - **No looking at the phone.** A coach calls the moves and the last reps, and the rep number is readable from the floor.
 - **Three sets a move at most.** A fourth joins after six gigs. Breaks are 45 to 60 seconds, or 24 when you only have 8 minutes.
+- **Every record remembers.** Open one to see each exercise, set by set.
 - **It adapts.** Tap Easy, Good or Brutal while you rest and it adjusts next time: reps first, then weight.
 - **What you really did.** Did 10 instead of 8, or grabbed a heavier dumbbell? Fix it on the break screen. Next time starts from there.
 - **Look how far you've come.** The poster rewinds to day one and replays every gig until today.

@@ -139,6 +139,23 @@ export function did(sets, id) {
   const { kg } = list.at(-1);
   return { reps: Math.max(...list.filter((s) => s.kg === kg).map((s) => s.reps)), kg };
 }
+/** What a saved gig was made of, one line per move. Gigs from before 0.1.1 only know the best set of each. */
+export function recap(g) {
+  const known = (id) => Object.hasOwn(byId, id) && byId[id].reps;
+  const ok = (s) => known(s?.id) && Number.isFinite(s.reps) && s.reps > 0;
+  const line = (id, list) => { // sets of one move at one weight
+    const m = byId[id], n = list.map((s) => (m.hold ? s.seconds ?? holdSeconds(s.reps, g.bpm) : s.reps)), kg = Number(list[0].kg) || 0;
+    const count = n.length > 1 && n.every((x) => x === n[0]) ? `${n.length} \u00d7 ${n[0]}` : n.join(', ');
+    return `${count} ${m.hold ? 'sec' : `reps${m.sides ? ' each side' : ''}`}${kg ? `, ${kg} kg${m.pair ? ' each hand' : ''}` : ''}`;
+  };
+  const sets = (Array.isArray(g.sets) ? g.sets : []).filter(ok);
+  if (!sets.length) return g.moves.filter(known).map((id) => ({ id, text: ok({ id, ...g.best?.[id] }) ? `Best set: ${line(id, [g.best[id]])}` : '' }));
+  return [...new Set(sets.map((s) => s.id))].map((id) => {
+    const runs = [];
+    for (const s of sets.filter((x) => x.id === id)) if (runs.at(-1)?.[0].kg === s.kg) runs.at(-1).push(s); else runs.push([s]);
+    return { id, text: runs.map((r) => line(id, r)).join(', then ') };
+  });
+}
 /** A number somebody typed, or null if it isn't one we can use. */
 export function reading(text, { min = 0, max, whole = false }) {
   const t = String(text).trim().replace(',', '.');

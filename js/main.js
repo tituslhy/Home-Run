@@ -1,6 +1,6 @@
 import { byId } from './moves.js';
 import { makePlan, swapFor, SWITCH_BARS } from './plan.js';
-import { bank, cameTrue, forecast, heatAt, holdSeconds, journey, proof, reading, room, roomAt, suggest } from './progress.js';
+import { bank, cameTrue, forecast, heatAt, holdSeconds, journey, proof, reading, recap, room, roomAt, suggest } from './progress.js';
 import { BAND, Clock, Roadie, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
@@ -201,12 +201,17 @@ function tellStory(t) {
 $('back').onclick = () => { if (view === 'past') { view = 'now'; renderHeat(); } else rewind(); };
 $('peek').onclick = () => { view = view === 'future' ? 'now' : 'future'; renderHeat(); };
 
+function whatYouDid(r, open) {
+  const list = recap(r).map(({ id, text }) => `<li><b>${esc((r.place === 'girls' && byId[id].kids) || byId[id].name)}</b>${text ? `<span>${esc(text)}</span>` : ''}</li>`).join('');
+  return list && `<details data-gig="${gigId(r)}"${open ? ' open' : ''}><summary>What you did</summary><ul>${list}</ul></details>`;
+}
 function renderShelf() {
   const n = state.gigs.length, { soldOut, name } = room(state.gigs);
   $('shelfbtn').textContent = n ? `Records (${n})` : 'Records';
   $('shelfnote').textContent = !n ? 'Empty, for now. Every workout you finish becomes a record here.'
     : soldOut.length ? `Sold out for good: ${soldOut.join(', ')}. Now playing: ${name}.` : `Now playing: ${name}. It never cools down between gigs.`;
-  $('records').innerHTML = [...state.gigs].reverse().map((r) => `<div><button data-play="${r.seed}" aria-label="Play ${esc(r.title)}">${cover(r.seed)}<b>${esc(r.title)}</b><small>${esc(new Date(r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}, ${Number(r.reps) || 0} reps</small></button><button data-drop="${gigId(r)}" aria-label="Delete ${esc(r.title)}">Delete</button></div>`).join('');
+  const seen = [...$('records').querySelectorAll('details')], open = new Set(seen.filter((d) => d.open).map((d) => d.dataset.gig));
+  $('records').innerHTML = [...state.gigs].reverse().map((r, i) => `<div><button data-play="${r.seed}" aria-label="Play ${esc(r.title)}">${cover(r.seed)}<b>${esc(r.title)}</b><small>${esc(new Date(r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}, ${Number(r.reps) || 0} reps</small></button>${whatYouDid(r, open.has(gigId(r)) || (!i && !seen.some((d) => d.dataset.gig === gigId(r))))}<button data-drop="${gigId(r)}" aria-label="Delete ${esc(r.title)}">Delete</button></div>`).join('');
   const sum = (k) => state.gigs.reduce((t, r) => t + (Number(r[k]) || 0), 0);
   $('stats').innerHTML = n ? [[n, n === 1 ? 'gig' : 'gigs'], [sum('reps').toLocaleString(), 'reps'], [Math.round(sum('seconds') / 60).toLocaleString(), 'min on stage']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') : '';
 }

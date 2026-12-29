@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { byId } from '../js/moves.js';
 import { adapt, makePlan, rng, target } from '../js/plan.js';
-import { bank, did, reading, cameTrue, forecast, heatOf, proof, room, suggest, heatAt, journey, roomAt } from '../js/progress.js';
+import { bank, did, reading, recap, cameTrue, forecast, heatOf, proof, room, suggest, heatAt, journey, roomAt } from '../js/progress.js';
 import { clean, DRAFT, saveDraft, takeDraft } from '../js/store.js';
 import { Session } from '../js/session.js';
 
@@ -225,4 +225,21 @@ test('a plank saved at the old 20 second start moves up to the new one, once', (
   const now = plank(8);
   now.progress.plank.reps = 10; // the new start was brutal
   assert.equal(clean(JSON.parse(JSON.stringify(now))).progress.plank.reps, 10);
+});
+
+test('a record says what you did, in the order you did it', () => {
+  const sets = [['hinge', 10, 12], ['hinge', 10, 12], ['sidelift', 8, 0], ['sidelift', 6, 0], ['hinge', 0, 12], ['press', 8, 10], ['press', 8, 12.5], ['plank', 12, 0], ['plank', 17, 0, 42], ['toString', 5, 0]]
+    .map(([id, reps, kg, seconds]) => ({ id, reps, kg, ...(seconds && { seconds }) }));
+  assert.deepEqual(recap(gig(MON, 25, { bpm: 96, sets, moves: ['plank'] })), [
+    { id: 'hinge', text: '2 \u00d7 10 reps, 12 kg each hand' },
+    { id: 'sidelift', text: '8, 6 reps each side' },
+    { id: 'press', text: '8 reps, 10 kg, then 8 reps, 12.5 kg' },
+    { id: 'plank', text: '30, 42 sec' },
+  ]);
+});
+
+test('records from before every set was saved show the best one, and older ones just the names', () => {
+  const old = gig(MON, 25, { bpm: 92, moves: ['plank', 'hinge', 'clam', 'gone'], best: { plank: { reps: 8, kg: 0 }, hinge: { reps: 8, kg: 10 } } });
+  assert.deepEqual(recap(old), [{ id: 'plank', text: 'Best set: 20 sec' }, { id: 'hinge', text: 'Best set: 8 reps, 10 kg each hand' }, { id: 'clam', text: '' }]);
+  for (const sets of ['x', [null], [{ id: 'hinge', reps: '<b>', kg: 1 }]]) assert.deepEqual(recap(gig(MON, 8, { sets, moves: ['bridge'] })), [{ id: 'bridge', text: '' }]);
 });

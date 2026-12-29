@@ -78,6 +78,8 @@ const jobs = {
     await open(page, 'shelf');
     await page.waitForSelector('#records [data-play]');
     assert.ok((await text(page, 'records')).includes(song));
+    assert.equal(await page.locator('#records details[open] li').count(), saved.gigs[0].moves.length); // the newest gig says what you did
+    assert.match(await page.locator('#records li').first().innerText(), /\d+ (reps|sec)/);
     assert.ok(await page.evaluate(() => document.fonts.load('20px Bowlby').then((f) => f.length)));
     await snap('full-offline');
   }),
@@ -123,7 +125,7 @@ const jobs = {
     await page.waitForSelector('#encore:not([hidden])');
     await page.click('#home2');
     await open(page, 'settings');
-    await page.click('summary');
+    await page.click('#settings summary');
     await page.fill('#backup', 'nonsense'); await page.click('#restore');
     assert.match(await text(page, 'settingsnote'), /doesn.t look like/);
     assert.equal(await page.locator('#records b b').count(), 0);
