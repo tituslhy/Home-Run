@@ -37,6 +37,7 @@ After the first visit it works with no signal, which is handy in a basement gym.
 - **The knee gets a vote.** Grumbly drops the squats. Angry leaves arms, core and easy hips. During a gig, *Knee says no* swaps the leg work out and keeps it out.
 - **No looking at the phone.** A coach calls the moves and the last reps, and the rep number is readable from the floor.
 - **It adapts.** Tap Easy, Good or Brutal while you rest and it adjusts next time: reps first, then weight.
+- **What you really did.** Did 10 instead of 8, or grabbed a heavier dumbbell? Fix it on the break screen. Next time starts from there.
 - **Look how far you've come.** The poster rewinds to day one and replays every gig until today.
 - **No streaks to lose.** Two gigs is a good week. The heat only goes up.
 - **With the girls:** exercises become giraffes, bears and drawbridges, and the coach stops swearing.
@@ -63,7 +64,7 @@ giving way means go and see someone.
 | `js/draw.js` | Dad, the girls and the gym equipment |
 | `js/copy.js` | All the jokes. `[spicy\|mild]` picks by the swearing setting |
 | `js/main.js` | Screens and buttons |
-| `sw.js` | Offline support. Bump `VERSION` when you change any file |
+| `sw.js` | Offline support. Bump the version here, in `index.html` and in `package.json` when you change any file |
 
 ```bash
 npm test               # the logic

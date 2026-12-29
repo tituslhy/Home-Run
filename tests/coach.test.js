@@ -57,3 +57,16 @@ test('two sentences in a row do not make the music bounce', () => {
   r.finish(); r.finish();
   assert.deepEqual(r.ducks, [true, false]);
 });
+
+test('a coach who cuts off the music goes quiet and writes his lines down', () => {
+  const r = room(), shown = [];
+  r.c.show = (t) => shown.push(t);
+  assert.equal(r.c.talking(), false);
+  r.c.say('Halfway there.');
+  assert.equal(r.c.talking(), true);
+  r.c.loseVoice();
+  r.c.say('Two more.');
+  assert.deepEqual(shown, ['Halfway there.', 'Two more.']);
+  assert.equal(r.queue.length, 0);
+  assert.equal(r.ducks.at(-1), false);
+});

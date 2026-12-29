@@ -1,6 +1,7 @@
 // A workout as a list of steps, advanced one bar of music at a time.
 // Everything starts on a barline, which is why your reps always land on the beat.
 import { byId } from './moves.js';
+import { better } from './progress.js';
 import { barSeconds, COOL_BARS, LOOSEN_BARS, READY_BARS, REST, setBars, swapFor, SWITCH_BARS } from './plan.js';
 
 export const BAND = ['drums', 'bass', 'keys', 'guitar', 'horns', 'choir', 'lead'];
@@ -27,9 +28,9 @@ export class Session {
     this.at = 0;
     this.bar = -1; // bar within the current step
     this.layers = [];
-    this.reps = 0;
-    this.done = {}; // id -> reps completed
-    this.best = {}; // id -> the best single set
+    this.log = []; // every set as it really went: { id, item, reps, kg, total, open }
+    this.held = false; // someone is typing: the break waits
+    this.tally();
     this.go = false;
     this.cut = false;
   }
@@ -76,22 +77,58 @@ export class Session {
     return swap;
   }
 
+  /** Reps, done and best all come from the log, so a correction changes everything at once. */
+  tally() {
+    this.reps = 0;
+    this.done = {}; // id -> reps completed
+    this.best = {}; // id -> the best single set
+    for (const { id, reps, kg, total } of this.log) {
+      if (!reps) continue;
+      this.reps += total;
+      this.done[id] = (this.done[id] || 0) + total;
+      if (!this.best[id] || better(this.best[id], { reps, kg })) this.best[id] = { reps, kg };
+    }
+  }
+
+  /** What you really did in a set. Reps are per side, and seconds for holds. */
+  correct(entry, { reps, kg }) {
+    const m = byId[entry.id];
+    if (reps !== undefined) {
+      if (m.hold) entry.seconds = reps;
+      entry.reps = m.hold ? Math.round(reps / barSeconds(this.plan.bpm)) : reps;
+      entry.total = entry.reps * (m.sides ? 2 : 1);
+    }
+    if (kg !== undefined && m.kg) { // you have that weight in your hands now, so the next sets use it too
+      entry.kg = kg;
+      if (this.plan.items[entry.item]?.id === entry.id) this.plan.items[entry.item].kg = kg;
+      for (const s of this.steps.slice(this.at)) if (s.type === 'set' && s.item === entry.item && s.id === entry.id) s.kg = kg;
+    }
+    this.tally();
+  }
+
   /** Called once per bar. Returns what this bar is, for the music and the screen. */
   tick() {
     const before = this.step;
+    if (this.held && !this.cut && (['rest', 'cool'].includes(before.type) || (before.type === 'ready' && !this.go))) {
+      if (before.type === 'rest') this.bar = Math.min(this.bar, before.bars - 2); // back out of the count-in
+      return { ...this.info(before.type), joined: null, held: true };
+    }
     this.bar++;
     if (before.type === 'set' && this.bar > 0) { // the bar that just ended was a rep
       const { rep, turning } = repAt(before, this.bar - 1);
       if (!turning) {
-        this.reps++;
-        this.done[before.id] = (this.done[before.id] || 0) + 1;
-        if (rep > (this.best[before.id]?.reps || 0)) this.best[before.id] = { reps: rep, kg: before.kg || 0 };
+        if (this.bar === 1) this.log.push({ id: before.id, item: before.item, reps: 0, kg: before.kg || 0, total: 0, open: true });
+        const entry = this.log.at(-1);
+        entry.reps = Math.max(entry.reps, rep);
+        entry.total++;
+        this.tally();
       }
     }
     let joined = null;
     const auto = !byId[before.id]?.kit && before.item >= 0 && this.bar >= READY_BARS; // floor moves start themselves
     const over = this.cut || (before.type === 'ready' ? (this.go || auto) : this.bar >= before.bars);
     if (over && before.type !== 'done') {
+      if (before.type === 'set') this.log.at(-1).open = false;
       if (before.type === 'ready' && !before.counted && !this.cut) { // one bar of count-in, then go
         before.counted = true;
         this.go = true;
@@ -133,4 +170,20 @@ export class Clock {
     return true;
   }
   seconds(now = Date.now()) { return ((this.paused || now) - this.began) / 1000; }
+}
+
+/**
+ * Listens for the sound dying. iPhones can cut it without a word, and everything on stage follows the sound,
+ * so the show would freeze. Says when to restart it, and when to stop trying.
+ */
+export class Roadie {
+  constructor() { this.heard = -1; this.since = 0; this.tries = 0; }
+  check(time, now = Date.now(), talking = false) {
+    if (time !== this.heard) { this.heard = time; this.since = now; this.tries = 0; return ''; }
+    if (now - this.since < 1000) return '';
+    this.since = now;
+    if (this.tries >= 4 && !talking) return 'give up'; // the phone may hold the sound back until the coach is done
+    this.tries++;
+    return 'restart';
+  }
 }

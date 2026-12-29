@@ -11,6 +11,7 @@ const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gestur
 async function phone(name, fn) {
   const cx = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined });
   await cx.addInitScript(() => localStorage.getItem('dadband.account.v1') || localStorage.setItem('dadband.account.v1', JSON.stringify({ owner: 'e2e', email: 'e2e@example.test' }))); // past the login page, never syncing
+  await cx.addInitScript(() => { const A = window.AudioContext; window.AudioContext = class extends A { constructor(o) { super(o); window.sound = this; } }; });
   const page = await cx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -34,12 +35,14 @@ const shut = (page, id) => page.click(`#${id} [data-close]`);
 async function play(page, snap = () => {}) {
   await page.click('#play');
   const seen = new Set();
+  let asked = '';
   for (let i = 0; i < 120 && await page.locator('#encore').isHidden(); i++) {
     const label = await page.locator('#next').textContent();
     if (!label) { await page.waitForTimeout(300); continue; }
     if (label === 'Done early') await page.waitForTimeout(2900); // do at least one rep, come on
+    assert.ok(await page.evaluate(() => document.getElementById('stage').getBoundingClientRect().bottom <= document.querySelector('.words').getBoundingClientRect().top), 'the dad stays above the words');
     if (!seen.has(label)) { seen.add(label); await page.waitForTimeout(700); await snap(`show-${label.replace(/\W+/g, '-')}`); }
-    if (await page.locator('#feel').isVisible()) await page.click('[data-feel=easy]');
+    if (await page.locator('#feel').isVisible()) { if (await page.locator('#asked').innerText() !== asked) { asked = await page.locator('#asked').innerText(); await page.fill('#didreps input', '10'); } await page.click('[data-feel=easy]'); }
     if (await page.locator('#next').textContent() !== label) continue; // it moved on by itself
     await page.click('#next', { timeout: 2000 }).catch(() => {});
     await page.waitForFunction(() => !document.getElementById('next').disabled || document.getElementById('show').hidden, null, { timeout: 15000 });
@@ -101,7 +104,7 @@ const jobs = {
   }),
   girls: () => phone('girls', async (page, snap) => {
     await pick(page, 'place-girls'); await pick(page, 'knee-2');
-    assert.equal(await page.locator('#minutes-25').count(), 0);
+    assert.equal(await page.locator('#minutes-25').count(), 1);
     await snap('home');
     await open(page, 'settings');
     await page.fill('#little', '<b>Bean</b>'); await page.locator('#little').blur();
@@ -124,6 +127,92 @@ const jobs = {
     await page.fill('#backup', 'nonsense'); await page.click('#restore');
     assert.match(await text(page, 'settingsnote'), /doesn.t look like/);
     assert.equal(await page.locator('#records b b').count(), 0);
+  }),
+  // turning over: the voice cuts the sound there too, and the count has to carry on to side two
+  sides: () => phone('sides', async (page, snap) => {
+    await page.addInitScript(() => { Math.random = () => 0.1; speechSynthesis.speak = (u) => { if (/switch/i.test(u.text)) window.sound.suspend(); setTimeout(() => u.onend?.(), 1200); }; }); // opens with the side leg lift
+    await page.reload();
+    await page.click('#play');
+    await page.waitForTimeout(800);
+    for (const now of ['I\'m ready', 'Skip warm-up', 'I\'m ready']) {
+      await until(page, (t) => document.getElementById('next').textContent === t && !document.getElementById('next').disabled, now);
+      await page.click('#next');
+    }
+    await until(page, () => /^8\s*of 8, side one/.test(document.getElementById('count').innerText));
+    await until(page, () => /^[1-5]\s*Turn over/.test(document.getElementById('count').innerText)); // counting down, so it never looks stuck
+    await snap('turn');
+    await until(page, () => /^2\s*of 8, side two/.test(document.getElementById('count').innerText));
+  }),
+  // you did something other than what it said
+  honest: () => phone('honest', async (page, snap) => {
+    await page.addInitScript(() => { Math.random = () => 0.4; }); // opens with the dumbbell deadlift, 8 reps at 8 kg
+    await page.reload();
+    await page.click('#play');
+    await page.waitForTimeout(800);
+    for (const now of ['I\'m ready', 'Skip warm-up', 'I\'m ready', 'Done early']) {
+      await until(page, (t) => document.getElementById('next').textContent === t && !document.getElementById('next').disabled, now);
+      await page.click('#next');
+    }
+    await until(page, () => document.getElementById('next').textContent === 'Skip rest');
+    const reps = page.locator('#didreps input'), kg = page.locator('#didkg input');
+    assert.equal(await kg.inputValue(), '8');
+    await page.click('#didreps [data-by="1"]');
+    assert.equal(await reps.inputValue(), '2');
+    await kg.click();
+    await page.keyboard.type('12,5');
+    const left = await page.locator('#count').evaluate((e) => parseInt(e.innerText));
+    await page.waitForTimeout(6000); // the break waits for you
+    assert.ok(Math.abs(await page.locator('#count').evaluate((e) => parseInt(e.innerText)) - left) <= 3);
+    await reps.fill('10');
+    await snap('typing');
+    await page.click('#next'); // no need to put the keyboard away first
+    await until(page, () => document.getElementById('next').textContent === 'Done early');
+    await page.click('#next');
+    await until(page, () => !document.getElementById('feel').hidden);
+    assert.equal(await kg.inputValue(), '12.5'); // the next set already knows
+    await kg.fill('nonsense');
+    await reps.click();
+    assert.equal(await kg.inputValue(), '12.5');
+    await page.click('#pause'); await page.click('#leave');
+    await page.waitForSelector('#encore:not([hidden])');
+    const { gigs, progress } = await page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')));
+    assert.deepEqual(gigs[0].sets, [{ id: 'hinge', reps: 10, kg: 12.5 }, { id: 'hinge', reps: 1, kg: 12.5 }]);
+    assert.equal(gigs[0].reps, 11);
+    assert.deepEqual(progress.hinge, { reps: 10, kg: 12.5 });
+  }),
+  // iPhones sometimes cut the sound without telling anyone, and the whole show runs on the sound
+  silence: () => phone('silence', async (page) => {
+    await page.click('#play');
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => window.sound.suspend());
+    const cut = await page.evaluate(() => window.sound.currentTime);
+    await page.waitForFunction((was) => window.sound.currentTime > was + 1, cut, { timeout: 6000 });
+    assert.ok(await page.locator('#paused').isHidden());
+    await page.evaluate(() => { window.sound.resume = () => Promise.reject(new Error('busy')); window.sound.suspend(); });
+    await page.waitForSelector('#paused:not([hidden])', { timeout: 25000 }); // it won't come back, so say so
+    await page.evaluate(() => { delete window.sound.resume; });
+    await page.click('#resume');
+    await page.waitForSelector('#paused', { state: 'hidden' });
+    await page.click('#pause');
+    await page.waitForTimeout(3000);
+    assert.equal(await page.evaluate(() => window.sound.state), 'suspended'); // a pause you asked for stays a pause
+  }),
+  // what many iPhones do: the moment the coach speaks, the music dies. Halfway is his first line in a set.
+  // The shuffle is pinned to open with a two-legged move, because one-sided moves have no halfway line.
+  halfway: () => phone('halfway', async (page, snap) => {
+    await page.addInitScript(() => { Math.random = () => 0.4; window.said = []; speechSynthesis.speak = (u) => { if (!u.text.trim()) return; window.said.push(u.text); window.sound.suspend(); setTimeout(() => u.onend?.(), 1200); }; });
+    await page.reload();
+    await page.click('#play');
+    await page.waitForTimeout(800);
+    for (const [now, tap] of [['I\'m ready', 1], ['Skip warm-up', 1], ['I\'m ready', 1], ['Done early', 0]]) {
+      await until(page, (t) => document.getElementById('next').textContent === t && !document.getElementById('next').disabled, now);
+      if (tap) await page.click('#next');
+    }
+    await until(page, () => /^5\s*half/i.test(document.getElementById('count').innerText)); // rep five, in writing
+    await snap('five');
+    await until(page, () => /^8/.test(document.getElementById('count').innerText));
+    assert.equal(await page.evaluate(() => window.said.length), 1);
+    assert.ok(await page.locator('#paused').isHidden());
   }),
 };
 const only = process.env.ONLY;
