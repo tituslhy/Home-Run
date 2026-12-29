@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MOVES, byId } from '../js/moves.js';
 import { adapt, available, barSeconds, makePlan, seconds, setBars, swapFor, target } from '../js/plan.js';
-import { BAND, Clock, Session } from '../js/session.js';
+import { BAND, Clock, Roadie, Session } from '../js/session.js';
 import { SONGS } from '../js/copy.js';
 
 const every = (fn) => {
@@ -248,4 +248,20 @@ test('the clock waits while paused, and a double tap on resume changes nothing',
   assert.equal(c.resume(1e12 + 79001), false);
   assert.equal(c.seconds(1e12 + 80000), 20);
   assert.ok(c.began < 1e12 + 1e6);
+});
+
+test('the roadie leaves playing sound alone, restarts dead sound, and gives up if it stays dead', () => {
+  const r = new Roadie();
+  for (let ms = 0; ms <= 5000; ms += 30) assert.equal(r.check(ms / 1000, ms), '');
+  const said = [];
+  for (let ms = 5030; ms <= 20000 && !said.includes('give up'); ms += 30) { const a = r.check(5, ms); if (a) said.push(a); }
+  assert.deepEqual(said, ['restart', 'restart', 'restart', 'restart', 'give up']);
+  assert.equal(r.check(5.03, 20030), ''); // it moves again, so the count starts over
+  assert.equal(r.check(5.03, 21100), 'restart');
+});
+
+test('the roadie waits for the coach to finish before giving up', () => {
+  const r = new Roadie();
+  r.check(1, 0);
+  for (let ms = 30; ms < 12000; ms += 30) assert.notEqual(r.check(1, ms, true), 'give up');
 });

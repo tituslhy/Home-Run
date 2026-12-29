@@ -1,7 +1,7 @@
 import { byId } from './moves.js';
 import { makePlan, swapFor } from './plan.js';
 import { bank, cameTrue, forecast, heatAt, holdSeconds, journey, proof, room, roomAt, suggest } from './progress.js';
-import { BAND, Clock, Session } from './session.js';
+import { BAND, Clock, Roadie, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
 import { exercise, fitted, VIEWS } from './figure.js';
@@ -321,7 +321,7 @@ $('play').onclick = async () => {
   $('rescued').textContent = '';
   gig = {
     session: new Session(plan), song: compose(plan.seed), queue: [], now: null, n: 0, total: 0,
-    next: null, clock: new Clock(), hype: 0.2, flash: 0, bits: [], feels: {}, last: null, view: 0,
+    next: null, clock: new Clock(), roadie: new Roadie(), hype: 0.2, flash: 0, bits: [], feels: {}, last: null, view: 0,
   };
   $('paused').hidden = true;
   $('feel').hidden = true;
@@ -334,6 +334,9 @@ $('play').onclick = async () => {
 /** Runs slightly ahead of the ear: writes the next bar just before it is needed. */
 function schedule() {
   if (!gig || gig.clock.paused || gig.over) return;
+  const sound = gig.roadie.check(ctx.currentTime, Date.now(), !!coach.now);
+  if (sound === 'restart') return restart();
+  if (sound === 'give up') return pause(); // a tap may do what we can't, and at least the screen says so
   const { bpm } = gig.session.plan, len = 240 / bpm;
   if (gig.next < ctx.currentTime + 0.02) gig.next = ctx.currentTime + 0.08; // running late: start the bar late, never chop the front off it
   while (gig && !gig.over && gig.next < ctx.currentTime + 0.4) {
@@ -444,9 +447,16 @@ function pause() {
   $('paused').hidden = false;
   $('resume').focus();
 }
+/** The same as pausing and going back on stage by hand, without the hands. */
+function restart() {
+  const mine = gig;
+  ctx.suspend().catch(() => {});
+  setTimeout(() => { if (gig === mine && !gig.clock.paused) ctx.resume().catch(() => {}); }, 150);
+}
 async function resume() {
   await ctx.resume();
   if (!gig?.clock.resume()) return; // a second tap has nothing left to do
+  gig.roadie = new Roadie();
   $('paused').hidden = true;
   screenOn();
 }

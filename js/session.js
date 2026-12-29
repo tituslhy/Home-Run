@@ -134,3 +134,19 @@ export class Clock {
   }
   seconds(now = Date.now()) { return ((this.paused || now) - this.began) / 1000; }
 }
+
+/**
+ * Listens for the sound dying. iPhones can cut it without a word, and everything on stage follows the sound,
+ * so the show would freeze. Says when to restart it, and when to stop trying.
+ */
+export class Roadie {
+  constructor() { this.heard = -1; this.since = 0; this.tries = 0; }
+  check(time, now = Date.now(), talking = false) {
+    if (time !== this.heard) { this.heard = time; this.since = now; this.tries = 0; return ''; }
+    if (now - this.since < 1000) return '';
+    this.since = now;
+    if (this.tries >= 4 && !talking) return 'give up'; // the phone may hold the sound back until the coach is done
+    this.tries++;
+    return 'restart';
+  }
+}

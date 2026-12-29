@@ -11,6 +11,7 @@ const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gestur
 async function phone(name, fn) {
   const cx = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined });
   await cx.addInitScript(() => localStorage.getItem('dadband.account.v1') || localStorage.setItem('dadband.account.v1', JSON.stringify({ owner: 'e2e', email: 'e2e@example.test' }))); // past the login page, never syncing
+  await cx.addInitScript(() => { const A = window.AudioContext; window.AudioContext = class extends A { constructor(o) { super(o); window.sound = this; } }; });
   const page = await cx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -38,6 +39,7 @@ async function play(page, snap = () => {}) {
     const label = await page.locator('#next').textContent();
     if (!label) { await page.waitForTimeout(300); continue; }
     if (label === 'Done early') await page.waitForTimeout(2900); // do at least one rep, come on
+    assert.ok(await page.evaluate(() => document.getElementById('stage').getBoundingClientRect().bottom <= document.querySelector('.words').getBoundingClientRect().top), 'the dad stays above the words');
     if (!seen.has(label)) { seen.add(label); await page.waitForTimeout(700); await snap(`show-${label.replace(/\W+/g, '-')}`); }
     if (await page.locator('#feel').isVisible()) await page.click('[data-feel=easy]');
     if (await page.locator('#next').textContent() !== label) continue; // it moved on by itself
@@ -101,7 +103,7 @@ const jobs = {
   }),
   girls: () => phone('girls', async (page, snap) => {
     await pick(page, 'place-girls'); await pick(page, 'knee-2');
-    assert.equal(await page.locator('#minutes-25').count(), 0);
+    assert.equal(await page.locator('#minutes-25').count(), 1);
     await snap('home');
     await open(page, 'settings');
     await page.fill('#little', '<b>Bean</b>'); await page.locator('#little').blur();
@@ -124,6 +126,23 @@ const jobs = {
     await page.fill('#backup', 'nonsense'); await page.click('#restore');
     assert.match(await text(page, 'settingsnote'), /doesn.t look like/);
     assert.equal(await page.locator('#records b b').count(), 0);
+  }),
+  // iPhones sometimes cut the sound without telling anyone, and the whole show runs on the sound
+  silence: () => phone('silence', async (page) => {
+    await page.click('#play');
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => window.sound.suspend());
+    const cut = await page.evaluate(() => window.sound.currentTime);
+    await page.waitForFunction((was) => window.sound.currentTime > was + 1, cut, { timeout: 6000 });
+    assert.ok(await page.locator('#paused').isHidden());
+    await page.evaluate(() => { window.sound.resume = () => Promise.reject(new Error('busy')); window.sound.suspend(); });
+    await page.waitForSelector('#paused:not([hidden])', { timeout: 25000 }); // it won't come back, so say so
+    await page.evaluate(() => { delete window.sound.resume; });
+    await page.click('#resume');
+    await page.waitForSelector('#paused', { state: 'hidden' });
+    await page.click('#pause');
+    await page.waitForTimeout(3000);
+    assert.equal(await page.evaluate(() => window.sound.state), 'suspended'); // a pause you asked for stays a pause
   }),
 };
 const only = process.env.ONLY;
