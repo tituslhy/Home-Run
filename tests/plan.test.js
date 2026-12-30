@@ -36,7 +36,7 @@ test('two short gigs in a row train everything', () => {
 
 test('the living room needs no equipment, and the gym only what is there', () => {
   const home = MOVES.filter((m) => m.at.includes('home') && m.reps);
-  for (const m of home) assert.ok(!m.kg && (!m.kit || ['boxsquat', 'bagcurl', 'bagpress', 'bagrow'].includes(m.id)), m.id) // a chair, or a backpack;
+  for (const m of home) assert.ok(!m.kg && (!m.kit || ['boxsquat', 'bagcurl', 'bagpress'].includes(m.id)), m.id) // a chair, or a backpack;
   assert.ok(home.some((m) => m.id === 'pushup'));
   assert.ok(!home.some((m) => m.id === 'punch')); // real push work only
   assert.equal(byId.legcurl.knee, 0); // machines for the legs are for good knee days
@@ -371,7 +371,8 @@ test('you get the areas you picked, and it says so when it had to top up', () =>
   const plan = makePlan(o), asked = plan.items.filter((it) => works(it).some((a) => o.focus.includes(a)));
   assert.equal(toppedUp(plan), asked.length < plan.items.length);
   assert.ok(asked.length || (o.focus.join() === 'legs' && o.knee === 2), JSON.stringify(o));
-  if (o.knee === 0) assert.ok(!toppedUp(plan), JSON.stringify([o, plan.items]));
+  const short = o.place === 'home' && ['back', 'shoulders'].includes(o.focus.join()); // three moves each there, so one is topped up
+  if (o.knee === 0 && !short) assert.ok(!toppedUp(plan), JSON.stringify([o, plan.items]));
   if (o.knee === 0 && o.focus.length <= plan.items.length) for (const a of o.focus) assert.ok(plan.items.some((it) => works(it)[0] === a), `${JSON.stringify(o)} has no ${a}`);
 }));
 
@@ -387,6 +388,10 @@ test('a focused gig still respects the knee, the place and the clock', () => foc
     assert.ok(rest <= 92, `${rest}`);
   }
 }));
+
+test('the living room has no punches and no backpack row, whatever you pick', () => {
+  for (const m of available('home', 0, true)) assert.ok(!['punch', 'bagrow'].includes(m.id), m.id);
+});
 
 test('whole-body gigs never get the extra moves', () => every((o) => {
   const plan = makePlan(o);
