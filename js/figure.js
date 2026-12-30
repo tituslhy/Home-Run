@@ -35,7 +35,13 @@ const pad = (p) => { // the roller sits in front of the shin to push, behind the
   const side = p.pull ? -1 : 1, at = p.kn.map((k) => add(add(k, p.shin, 15), p.shinFront, side * 9)), mid = [(at[0][0] + at[1][0]) / 2, (at[0][1] + at[1][1]) / 2, 0];
   return [bar([22, 24, 17], [mid[0], mid[1], 17], 4, DARK), bar([mid[0], mid[1], -12], [mid[0], mid[1], 17], 9, C.pink, { lift: 3 })];
 };
+const bench = [box(-52, 8, 18, 23, -10, 10), ...legsOf(-46, 18, 8), ...legsOf(2, 18, 8)];
+const rucksack = (p, y) => { const [x, h] = p.ha[0]; return [box(x - 5, x + 8, h + y, h + y + 19, -10, 10, C.teal), bar([x + 8.5, h + y + 5, -5], [x + 8.5, h + y + 5, 5], 5, C.yellow, { lift: 1 })]; };
 const PROPS = {
+  bag: (p) => rucksack(p, -20), // hanging from the handle
+  bagup: (p) => rucksack(p, 3), // lying on his hands
+  raise: (p) => p.ha.flatMap((h) => bell(h, [1, 0, 0])),
+  flatin: (p) => [...bench, ...p.ha.flatMap((h) => bell(h, [1, 0, 0]))],
   mat: (p) => (p.neck[0] > 0 ? mat(-48, 64) : mat()),
   box: () => [box(-36, -12, 0, 22, -14, 14)],
   goblet: (p) => [box(-36, -12, 0, 22, -14, 14), ...bell(add(p.ha[0], add(p.ha[1], p.ha[0], -1), 0.5), [0, 1, 0])],
@@ -45,7 +51,7 @@ const PROPS = {
   post: () => [box(-5, 5, 0, 57, -36, -30, PURPLE, { veil: true })],
   rail: () => [box(33, 45, 0, 57, -18, 18, PURPLE, { veil: true })],
   dumbbells: (p) => p.ha.flatMap((h) => bell(h, p.ha[0][1] < 36 && p.neck[0] < 6 ? [1, 0, 0] : [0, 0, 1])),
-  flat: (p) => [box(-52, 8, 18, 23, -10, 10), ...legsOf(-46, 18, 8), ...legsOf(2, 18, 8), ...p.ha.flatMap((h) => bell(h, [0, 0, 1]))],
+  flat: (p) => [...bench, ...p.ha.flatMap((h) => bell(h, [0, 0, 1]))],
   dbrow: (p) => [box(18, 66, 18, 23.5, -24, -3), bar([24, 2, -13], [24, 18, -13], 4, DARK), bar([60, 2, -13], [60, 18, -13], 4, DARK), ...bell(p.ha[1], [1, 0, 0])],
   press: (p) => [...seat, seatBack, ...p.ha.map((h) => bar([-19, h[1], h[2]], [h[0] - 3, h[1], h[2]], 4, DARK)), bar([-19, 2, 0], [-19, 104, 0], 6, DARK, { far: true }),
     bar([-19, p.ha[0][1], p.ha[0][2]], [-19, p.ha[1][1], p.ha[1][2]], 4, DARK, { far: true }), ...p.ha.map((h) => bar([h[0], h[1], h[2] - 5], [h[0], h[1], h[2] + 5], 4, C.white, { lift: 1 }))],

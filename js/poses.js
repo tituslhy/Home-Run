@@ -39,6 +39,10 @@ const legs = (p, feet, poles, toes = [[1, 0, 0], [1, 0, 0]]) => {
   p.ft = feet; p.kn = pair((s, i) => bend(p.hj[i], feet[i], thigh, shin, poles[i])); p.toe = pair((s, i) => add(feet[i], toes[i], 8)); return p;
 };
 const both = (v) => pair((s) => [v[0], v[1], v[2] * s]);
+/** Upper arms held still and only the elbows working: curls and their opposite. */
+const hinged = (p, uppers, fores) => { p.el = p.sh.map((s, i) => add(s, unit(uppers[i]), upper)); p.ha = p.el.map((e, i) => add(e, unit(fores[i]), fore)); return p; };
+/** Hands out to both sides, `angle` above level. */
+const wide = (p, angle, reach) => p.sh.map((s) => add(s, [0.5, Math.sin(rad(angle)) * reach, Math.sign(s[2]) * Math.cos(rad(angle)) * reach]));
 const FWD = both([1, 0, 0]), HANG = both([-1, 0, 0.15]);
 
 // -- shared positions ---------------------------------------------------------------------------------
@@ -46,6 +50,7 @@ const feetAt = (x, z = 6) => both([x, ANKLE, z]);
 const upright = (hip = [0, 42.9, 0], lean = 0, foot = 0) => legs(trunk(hip, lean), feetAt(foot), FWD);
 const seated = (lean = -4) => legs(trunk([0, 25, 0], lean), feetAt(20, 7), FWD);
 const onBack = (hipHeight = 8) => { const p = trunk([0, hipHeight, 0], -90); p.head = add(p.head, [0, 2, 0]); return p; };
+const onBench = () => legs(trunk([0, 30, 0], -90), feetAt(17, 11), both([0.4, 1, 0]));
 const flatArms = (p) => arms(p, both([7, ANKLE, 17]), both([0, 1, 1]));
 /** One straight line from heels to head, turning about the feet. */
 function board(angle, ankle, hands, elbows = both([-1, 0, 0.8])) {
@@ -186,8 +191,35 @@ export const POSES = {
   },
   press: (k) => arms(seated(-4), both([mix(5, 1, k), mix(55, 81, k), mix(23, 18, k)]), both([0.1, -1, 0.6])),
   benchpress: (k) => {
-    const p = legs(trunk([0, 30, 0], -90), feetAt(17, 11), both([0.4, 1, 0]));
+    const p = onBench();
     return arms(p, both([mix(-18, -23, k), mix(39, 61, k), mix(24, 17, k)]), both([0.5, -1, 1]));
+  },
+  // only when you pick what to work on
+  curl: (k) => hinged(upright(), both([0.06, -1, 0.05]), both([...slope(mix(-78, 58, k)).slice(0, 2), 0.05])),
+  bagcurl: (k) => hinged(upright(), both([0.1, -1, -0.05]), both([...slope(mix(-78, 40, k)).slice(0, 2), -0.35])),
+  skull: (k) => hinged(onBench(), both([-0.12, 1, -0.1]), both([...slope(mix(94, 178, k)).slice(0, 2), -0.05])),
+  fly: (k) => { const p = onBench(); return arms(p, wide(p, mix(97, 8, k), 31.5), both([0, -1, 1])); },
+  squeeze: (k) => arms(onBench(), both([mix(-18, -23, k), mix(41, 62, k), 6]), both([0.8, -1, 0.5])),
+  latraise: (k) => { const p = upright(); return arms(p, wide(p, mix(-80, 0, k), 32.5), HANG); },
+  revfly: (k) => { const p = upright([-9, 41, 0], 62); return arms(p, wide(p, mix(-88, -4, k), 31.5), both([-1, 0.6, 0.5])); },
+  circles: (k, total) => {
+    const a = (total * Math.PI) / 2, p = upright();
+    return arms(p, p.sh.map((s) => add(s, [Math.cos(a) * 7, Math.sin(a) * 7, Math.sign(s[2]) * 32])), HANG);
+  },
+  bagpress: (k) => arms(upright(), both([mix(18, 4, k), mix(58, 97, k), 9]), both([0.2, -1, 0.5])),
+  bagrow: (k) => arms(upright([-9, 41, 0], 60), both([mix(14, 7, k), mix(23, 38, k), 7]), both([-1, 0.6, 0.4])),
+  closepush: (k) => board(mix(26, 7, k), [-36, 8, 0], both([24, ANKLE, 11]), both([-1, 0.3, 0.1])),
+  tricepwall: (k) => board(mix(73, 62, k), [-14, ANKLE, 0], both([36, 56, 7]), both([-0.3, -1, 0.1])),
+  crunch: (k) => { // only the shoulders leave the floor
+    const p = legs(trunk([0, 8, 0], mix(-90, -66, k)), feetAt(27, 7), both([0.3, 1, 0]));
+    p.head = add(p.head, [0, 2, 0]);
+    return arms(p, both([mix(-1, 9, k), mix(15, 25, k), 9]), both([-0.3, -1, 0.8]));
+  },
+  seatwist: (k, total) => { // the ribs turn with the hands, and the next rep is the other side
+    const a = rad(48 * k) * (Math.floor(total / 4) % 2 ? -1 : 1), p = legs(trunk([0, 8, 0], -28), feetAt(28, 7), both([0.3, 1, 0]));
+    const mid = add(p.neck, p.up, -5), front = add(p.front.map((v) => v * Math.cos(a)), p.side, Math.sin(a)), side = add(p.side.map((v) => v * Math.cos(a)), p.front, -Math.sin(a));
+    Object.assign(p, { front, side, headFront: front, sh: pair((s) => add(mid, side, s * BONES.shoulder)) });
+    return arms(p, pair((s) => add(add(add(mid, front, 23), p.up, -8), side, s * 3)), pair((s) => add([0, -1, 0], side, s)));
   },
   // core
   deadbug: (k, total) => { // opposite arm and leg, and the next rep is the other pair

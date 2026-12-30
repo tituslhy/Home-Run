@@ -28,10 +28,12 @@ After the first visit it works with no signal, which is handy in a basement gym.
 
 ## How it works
 
-- **Three questions:** how long (8, 15 or 25 minutes), where (gym, living room, with the girls), and how the knee is today.
+- **Four questions:** how long (8, 15 or 25 minutes), where (gym, living room, with the girls), how the knee is today, and what to work on.
 - **Water heats long before it boils.** You start at 20 degrees and every minute adds half a degree. It never cools down.
   At 100 the venue is sold out for good and you move to a bigger one. Tap "Four weeks from now" to see where four weeks takes you.
-- **Always full body.** Every gig has legs, pull, push and core. The living room is bodyweight only. The gym uses free
+- **Pick what to work on.** Whole body, or any mix of legs, arms, chest, shoulders, back and core. Leave the legs out and they get a real
+  day off, warm-up included. One area alone is four moves at most, with breaks up to 90 seconds. At home, arms and shoulders use a backpack with some books in it.
+- **Whole body is the default.** Every whole-body gig has legs, pull, push and core. There, the living room is bodyweight only. The gym uses free
   weights, a bike and one machine for pulldowns, shoulders, hamstrings and quads.
 - **A good length for today.** About 30 minutes a week is a full one: four 8s, two 15s or any mix.
 - **The knee gets a vote.** Grumbly drops the squats. Angry leaves arms, core and easy hips. During a gig, *Knee says no* swaps the leg work out and keeps it out.

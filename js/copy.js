@@ -54,6 +54,20 @@ export const SONGS = {
   deadbug: ['Dead Bug Society', 'Debugging Myself', 'It\'s Not A Bug'],
   plank: ['I Will Always Plank You', 'Plank And File', 'Hold The Line'],
   carry: ['Carry On My Wayward Dad', 'One Trip Only', 'Grocery Day'],
+  curl: ['Curl Up And Try', 'Sun\'s Out', 'Two Tickets'],
+  skull: ['Mind Your Head', 'Straighten Up', 'Skull And Phones'],
+  closepush: ['Close To You', 'Elbow Room', 'Don\'t Stand So Close To Me'],
+  bagcurl: ['Bag For Life', 'Back To School', 'It\'s In The Bag'],
+  tricepwall: ['Off The Wall', 'Stuck Door Stomp', 'Leaning In'],
+  fly: ['Fly Me To The Gym', 'Free Hugs', 'Big Hug Energy'],
+  squeeze: ['Tight Squeeze', 'Main Squeeze', 'Under Pressure (Literally)'],
+  latraise: ['Scarecrow Shuffle', 'Wingspan', 'Raise You Two'],
+  revfly: ['Fly Away Dad', 'Bow And Arrow', 'Reverse Pigeon'],
+  bagpress: ['Overhead Luggage', 'Cabin Baggage', 'Lift-Off'],
+  circles: ['Going In Circles', 'Helicopter Parent', 'You Spin Me'],
+  bagrow: ['Row, Row, Row Your Bag', 'Baggage Reclaim', 'Pull Yourself Together'],
+  crunch: ['Crunch Time', 'Number Cruncher', 'Peekaboo Blues'],
+  seatwist: ['Twist And Shout Less', 'Plot Twist', 'Up The Creek'],
 };
 export const REMIX = ['', '', '', ' (Live Downstairs)', ' (Extended Mix)', ' (Acoustic)', ' (Deluxe)', ' (Remastered)', ' (feat. {little})', ' (feat. {big})'];
 

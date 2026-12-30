@@ -1,5 +1,5 @@
-import { byId } from './moves.js';
-import { makePlan, swapFor, SWITCH_BARS } from './plan.js';
+import { AREAS, byId } from './moves.js';
+import { makePlan, swapFor, toppedUp, SWITCH_BARS } from './plan.js';
 import { amend, bank, cameTrue, forecast, heatAt, holdSeconds, journey, proof, reading, recap, room, roomAt, setsOf, suggest } from './progress.js';
 import { BAND, Clock, Roadie, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
@@ -21,6 +21,7 @@ const embedded = window.self !== window.top; // a preview frame: no installs or 
 
 let state = load();
 let knee = 0; // asked fresh every time: knees change their minds
+let focus = []; // the areas to work on, asked fresh like the knee. Empty means whole body
 let plan;
 copy.configure(state);
 
@@ -116,7 +117,7 @@ const span = (r) => `${Math.max(3, (r.degrees - 20) / 0.8)}%`;
 const feat = (m, x, bpm) => (m.hold ? `${holdSeconds(x.reps, bpm)} seconds` : `${x.reps} reps${m.sides ? ' each side' : ''}`) + (x.kg ? ` at ${x.kg} kg` : '');
 
 function newPlan() {
-  plan = makePlan({ ...state.prefs, knee, progress: state.progress, gigs: state.gigs, seed: Math.floor(Math.random() * 1e6) });
+  plan = makePlan({ ...state.prefs, knee, focus, progress: state.progress, gigs: state.gigs, seed: Math.floor(Math.random() * 1e6) });
 }
 function renderPicks() {
   const now = { ...state.prefs, knee };
@@ -125,9 +126,17 @@ function renderPicks() {
   for (const [key, options] of Object.entries(PICKS)) {
     $(key).innerHTML = options.map(([v, text]) => `<label><input type="radio" name="${key}" id="${key}-${v}" value="${v}" ${String(now[key]) === String(v) ? 'checked' : ''}><span>${text}${key === 'minutes' && v === tip.minutes ? '<small class="tag">good pick</small>' : ''}</span></label>`).join('');
   }
+  $('focus').innerHTML = [['body', 'Whole body'], ...AREAS.map((a) => [a, a[0].toUpperCase() + a.slice(1)])]
+    .map(([v, text]) => `<label><input type="checkbox" name="focus" id="focus-${v}" value="${v}" ${(v === 'body' ? !focus.length : focus.includes(v)) ? 'checked' : ''}><span>${text}</span></label>`).join('');
   $('kneenote').textContent = KNEE_NOTE[knee];
 }
+/** Whole body stands alone: picking it clears the areas, and picking an area clears it. All six areas is just whole body. */
+function pickFocus(value, on) {
+  focus = value === 'body' ? [] : AREAS.filter((a) => (a === value ? on : focus.includes(a)));
+  if (focus.length === AREAS.length) focus = [];
+}
 function renderList() {
+  $('focusnote').textContent = toppedUp(plan) ? 'Not enough moves for that here today, so I topped it up with something else.' : '';
   $('list').innerHTML = plan.items.map((it, i) => {
     const m = byId[it.id];
     return `<li><canvas data-id="${it.id}"></canvas><span><b>${esc(label(m))}</b><small>${it.sets} &times; ${esc(amount(m, it))}</small></span>${swapFor(plan, i) ? `<button class="quiet" data-swap="${i}" aria-label="Swap ${esc(label(m))}">Swap</button>` : ''}</li>`;
@@ -227,8 +236,9 @@ function renderHome() { newPlan(); renderPicks(); renderList(); renderHeat(); re
 const keep = () => { save(state); copy.configure(state); $('backup').value = JSON.stringify(state); syncSoon(); };
 
 $('picks').addEventListener('submit', (e) => e.preventDefault());
-$('picks').addEventListener('change', ({ target: { name, value } }) => {
+$('picks').addEventListener('change', ({ target: { name, value, checked } }) => {
   if (name === 'knee') knee = +value;
+  else if (name === 'focus') pickFocus(value, checked);
   else state.prefs[name] = name === 'minutes' ? +value : value;
   keep(); newPlan(); renderPicks(); renderList(); renderHeat();
   $(`${name}-${value}`)?.focus();

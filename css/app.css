@@ -53,8 +53,14 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 .seg input{position:absolute;opacity:0;inset:0;margin:0}
 .seg label:has(:checked){background:var(--white);color:var(--ink)}
 .seg label:has(:focus-visible){outline:3px solid var(--white)}
-#kneenote:empty,#rescued:empty{display:none}
-#kneenote,#rescued{font-weight:600;font-size:16px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.chips label{position:relative;display:grid;place-items:center;min-height:44px;padding:6px 2px;border-radius:12px;background:#ffffff1c;font-weight:700;font-size:clamp(14px,4vw,16px);line-height:1.15;text-align:center;cursor:pointer}
+.chips label:first-child{grid-column:span 2}
+.chips input[type=checkbox]{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}
+.chips label:has(:checked){background:var(--white);color:var(--ink)}
+.chips label:has(:focus-visible){outline:3px solid var(--white)}
+#kneenote:empty,#focusnote:empty,#rescued:empty{display:none}
+#kneenote,#focusnote,#rescued{font-weight:600;font-size:16px}
 #play{width:100%;font-size:clamp(19px,6vw,24px);padding:17px}
 #login,#login fieldset{display:grid;gap:12px}
 #login label{font-weight:800}
