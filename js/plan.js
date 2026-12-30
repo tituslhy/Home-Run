@@ -120,11 +120,11 @@ export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {},
   return plan;
 }
 
-/** An easy bike at the gym about half the time. Otherwise a few dynamic stretches, legs first when the knee allows. */
+/** An easy bike at the gym about half the time. Otherwise a few dynamic stretches, legs first when the knee allows. With the girls, elephants first. */
 function warmUp(plan, pool, rand) {
   const bike = pool.find((m) => m.slot === 'warm');
   if (bike && rand() < 0.5) return [bike.id];
-  const rest = pool.filter((m) => m.slot === 'stretch').map((m) => ({ id: m.id, k: m.id === 'legswings' ? -1 : rand() })).sort((a, b) => a.k - b.k);
+  const rest = pool.filter((m) => m.slot === 'stretch').map((m) => ({ id: m.id, k: { elephant: -2, legswings: -1 }[m.id] ?? rand() })).sort((a, b) => a.k - b.k);
   return rest.slice(0, Math.min(4, Math.max(1, Math.floor(warmBars(plan) / STRETCH_BARS)))).map((m) => m.id);
 }
 /** Bars of warm-up before the shoulder rolls. */

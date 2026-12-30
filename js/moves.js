@@ -20,6 +20,8 @@ export const MOVES = [
     cue: 'Swing both arms forwards and back, loose and easy.', watch: 'Keep it gentle, and stay below shoulder height.', kids: 'Monkey arms', kidsCue: 'Swing those long monkey arms!' },
   { id: 'rolls', name: 'Shoulder rolls', slot: 'loosen', at: ['gym', 'home', 'girls'], knee: 2, loop: true, views: ['side', 'front'],
     cue: 'Big slow circles. Unclench the jaw. No, really.', watch: 'Up, back and down, slowly.', kids: 'Sleepy bears', kidsCue: 'Roll those big bear shoulders awake.' },
+  { id: 'elephant', name: 'Elephant stomp', slot: 'stretch', at: ['girls'], knee: 1, loop: true, views: ['corner', 'side'],
+    cue: 'Big slow stomps. One arm is your trunk.', watch: 'Lift the knees only as high as feels nice.', kids: 'Elephant parade', kidsCue: 'Big slow stomps. Trunks up! What does an elephant say?' },
   // how the girls dance at the end. Never an exercise: nobody here is back in the army
   { id: 'march', name: 'March', slot: 'dance', at: [], knee: 0, loop: true, views: ['front', 'side'] },
 

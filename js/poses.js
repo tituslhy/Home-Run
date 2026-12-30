@@ -106,6 +106,10 @@ export const POSES = {
     const hand = pair((s, j) => { const turn = rad(j === i ? mix(-84, 112, k) : -84); return add(p.sh[j], [0.08, Math.sin(turn), s * Math.cos(turn)], 32); }); // out wide, then over
     return arms(p, hand, pair((s, j) => (j === i ? [-1 + k, 0, s * k] : [-1, 0, 0.15 * s])));
   },
+  elephant: (k, total) => { // the near arm is a trunk, swaying up and down
+    const p = POSES.march(k, total), sway = Math.sin((total * Math.PI) / 4);
+    return arms(p, [p.ha[0], add(add(p.sh[1], slope(-6 + sway * 27), 32), [0, 0, -8])], [HANG[0], [0.2, -1, 0.5]]);
+  },
   rolls: (k, total) => { // forwards, up, back, down
     const a = (total * Math.PI) / 2, off = [Math.cos(a) * 6, Math.sin(a) * 5, 0], p = upright();
     p.sh = p.sh.map((s) => add(s, off));
