@@ -83,6 +83,33 @@ const jobs = {
     assert.ok(await page.evaluate(() => document.fonts.load('20px Bowlby').then((f) => f.length)));
     await snap('full-offline');
   }),
+  // sore legs: pick areas, and whole body never mixes with them
+  focus: () => phone('focus', async (page, snap) => {
+    const on = () => page.locator('#focus :checked').evaluateAll((l) => l.map((x) => x.value).join());
+    assert.equal(await on(), 'body');
+    await pick(page, 'focus-arms'); await pick(page, 'focus-core');
+    assert.equal(await on(), 'arms,core');
+    await pick(page, 'focus-body');
+    assert.equal(await on(), 'body');
+    await pick(page, 'focus-body'); // there is always something picked
+    assert.equal(await on(), 'body');
+    await pick(page, 'focus-chest'); await pick(page, 'focus-chest');
+    assert.equal(await on(), 'body');
+    for (const a of ['arms', 'chest', 'shoulders', 'back', 'core']) await pick(page, `focus-${a}`);
+    await snap('home');
+    await pick(page, 'focus-legs'); // all six is whole body
+    assert.equal(await on(), 'body');
+    await pick(page, 'knee-2'); await pick(page, 'focus-legs');
+    assert.match(await text(page, 'focusnote'), /topped it up/);
+    await pick(page, 'knee-0'); await pick(page, 'focus-legs'); await pick(page, 'focus-arms');
+    await pick(page, 'minutes-8');
+    await play(page, snap);
+    await page.click('#home2');
+    const { gigs } = await page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')));
+    const legs = ['bridge', 'hinge', 'legcurl', 'clam', 'sidelift', 'legraise', 'goblet', 'legext'];
+    assert.ok(gigs[0].moves.length && !gigs[0].moves.some((id) => legs.includes(id)), gigs[0].moves.join());
+    assert.equal(await on(), 'arms');
+  }),
   knee: () => phone('knee', async (page, snap) => {
     await pick(page, 'minutes-15');
     await page.click('#play');

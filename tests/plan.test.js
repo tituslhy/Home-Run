@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MOVES, byId } from '../js/moves.js';
-import { adapt, available, barSeconds, makePlan, seconds, setBars, swapFor, target } from '../js/plan.js';
+import { AREAS, MOVES, byId } from '../js/moves.js';
+import { adapt, available, barSeconds, makePlan, seconds, setBars, swapFor, target, toppedUp } from '../js/plan.js';
 import { BAND, Clock, Roadie, Session } from '../js/session.js';
 import { SONGS } from '../js/copy.js';
 
@@ -36,7 +36,7 @@ test('two short gigs in a row train everything', () => {
 
 test('the living room needs no equipment, and the gym only what is there', () => {
   const home = MOVES.filter((m) => m.at.includes('home') && m.reps);
-  for (const m of home) assert.ok(!m.kg && (!m.kit || m.id === 'boxsquat'), m.id);
+  for (const m of home) assert.ok(!m.kg && (!m.kit || ['boxsquat', 'bagcurl', 'bagpress', 'bagrow'].includes(m.id)), m.id) // a chair, or a backpack;
   assert.ok(home.some((m) => m.id === 'pushup'));
   assert.ok(!home.some((m) => m.id === 'punch')); // real push work only
   assert.equal(byId.legcurl.knee, 0); // machines for the legs are for good knee days
@@ -347,3 +347,63 @@ test('breaks are 45 to 60 seconds, and short only when the gig is', () => {
 test('a first plank is about 30 seconds', () => {
   for (let bpm = 88; bpm <= 100; bpm += 2) assert.ok(Math.abs(target(byId.plank).reps * barSeconds(bpm) - 30) < 3);
 });
+
+// -- picking what to work on ------------------------------------------------------------------------------
+const FOCI = [...AREAS.map((a) => [a]), ['arms', 'core'], ['chest', 'shoulders', 'arms'], ['legs', 'core'], AREAS.filter((a) => a !== 'legs')];
+const focused = (fn) => FOCI.forEach((focus) => every((o) => fn({ ...o, focus })));
+const works = (it) => byId[it.id].works;
+
+test('every exercise says what it trains, and leg moves train nothing else', () => {
+  for (const m of MOVES.filter((x) => x.reps)) {
+    assert.ok(m.works?.length && m.works.every((a) => AREAS.includes(a)), m.id);
+    assert.ok(!m.works.includes('legs') || m.works.length === 1, m.id);
+  }
+});
+
+test('leave the legs out and nothing touches them, not even the warm-up', () => focused((o) => {
+  if (o.focus.includes('legs')) return;
+  const plan = makePlan(o);
+  assert.ok(!plan.items.some((it, i) => [it, swapFor(plan, i)].some((x) => x && (works(x).includes('legs') || x.id === 'carry'))), JSON.stringify(o));
+  assert.ok(plan.warm.ids.length && !plan.warm.ids.some((id) => ['bike', 'legswings', 'hiphinge'].includes(id)), plan.warm.ids.join());
+}));
+
+test('you get the areas you picked, and it says so when it had to top up', () => focused((o) => {
+  const plan = makePlan(o), asked = plan.items.filter((it) => works(it).some((a) => o.focus.includes(a)));
+  assert.equal(toppedUp(plan), asked.length < plan.items.length);
+  assert.ok(asked.length || (o.focus.join() === 'legs' && o.knee === 2), JSON.stringify(o));
+  if (o.knee === 0) assert.ok(!toppedUp(plan), JSON.stringify([o, plan.items]));
+  if (o.knee === 0 && o.focus.length <= plan.items.length) for (const a of o.focus) assert.ok(plan.items.some((it) => works(it)[0] === a), `${JSON.stringify(o)} has no ${a}`);
+}));
+
+test('a focused gig still respects the knee, the place and the clock', () => focused((o) => {
+  for (const progress of [{}, maxed]) {
+    const plan = makePlan({ ...o, progress }), min = seconds(plan) / 60, ids = plan.items.map((i) => i.id);
+    assert.ok(min <= o.minutes + 1e-6 && Math.round(min) === o.minutes, `${JSON.stringify(o)} takes ${min}`);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const id of ids) assert.ok(byId[id].knee >= o.knee && (byId[id].at.includes(o.place) || byId[id].also?.includes(o.place)) && !byId[id].later, id);
+    assert.ok(plan.items.length <= (o.focus.length === 1 ? 4 : 6) && plan.items.every((i) => i.sets <= 3));
+    const breathing = (plan.coolBars * barSeconds(plan.bpm)) / 60, rest = plan.restBars * barSeconds(plan.bpm);
+    assert.ok(breathing < o.minutes * 0.3, `${JSON.stringify(o)} breathes for ${breathing.toFixed(1)} minutes`);
+    assert.ok(rest <= 92, `${rest}`);
+  }
+}));
+
+test('whole-body gigs never get the extra moves', () => every((o) => {
+  const plan = makePlan(o);
+  assert.ok(!toppedUp(plan) && plan.items.every((it) => byId[it.id].slot !== 'extra' && byId[it.id].at.includes(o.place)));
+}));
+
+test('the area you rested longest comes first when they cannot all fit', () => {
+  const focus = AREAS.filter((a) => a !== 'legs'), gigs = [{ moves: ['curl', 'benchpress', 'press', 'pulldown'] }];
+  for (let seed = 1; seed < 40; seed++) assert.equal(works(makePlan({ minutes: 8, focus, gigs, seed }).items[0])[0], 'core');
+});
+
+test('swapping stays in the area, and a bad knee never brings the legs into it', () => focused((o) => {
+  const plan = makePlan(o);
+  plan.items.forEach((it, i) => {
+    const s = swapFor(plan, i), g = swapFor(plan, i, { gentle: true });
+    if (s) assert.ok(works(s).includes(works(it)[0]), `${it.id} became ${s.id}`);
+    if (o.focus.join() === 'arms' && o.place === 'gym') assert.ok(s, `nothing to swap ${it.id} for`);
+    assert.ok(works(g)[0] !== 'legs' && byId[g.id].knee === 2, JSON.stringify([o, g]));
+  });
+}));
