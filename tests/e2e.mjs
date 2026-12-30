@@ -145,6 +145,42 @@ const jobs = {
     await snap('turn');
     await until(page, () => /^2\s*of 8, side two/.test(document.getElementById('count').innerText));
   }),
+  // a finished gig with a wrong number in it
+  fix: () => phone('fix', async (page, snap) => {
+    const old = { date: '2026-12-29T05:00:00.000Z', title: 'Car Door Bum Ballad', seed: 5, bpm: 92, layers: ['drums'], moves: ['goblet', 'plank'], reps: 127, seconds: 1740, minutes: 25, place: 'gym', best: { goblet: { reps: 8, kg: 8 }, plank: { reps: 8, kg: 0 } }, feels: [] };
+    const sets = [8, 8, 8].map((reps) => ({ id: 'hinge', reps, kg: 10 }));
+    const newer = { ...old, date: '2026-12-31T05:00:00.000Z', title: 'Bend and Send', seed: 6, moves: ['hinge'], reps: 24, best: { hinge: { reps: 8, kg: 10 } }, sets };
+    await page.evaluate((gigs) => localStorage.setItem('dadband.v1', JSON.stringify({ v: 2, gigs, progress: { goblet: { reps: 8, kg: 8 }, hinge: { reps: 9, kg: 10 } } })), [old, newer]);
+    await page.reload();
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')));
+    await open(page, 'shelf');
+    await page.locator('#records summary').nth(1).click();
+    await page.click('[aria-label="Edit Goblet mini squat"]');
+    const box = (set, key) => page.locator(`[data-set="${set}"] [data-key=${key}] input`);
+    await box(0, 'kg').click(); await page.keyboard.type('99'); await shut(page, 'fix'); // changed my mind
+    assert.equal(await page.locator('#records li').filter({ hasText: 'Goblet' }).locator('span').innerText(), 'Best set: 8 reps, 8 kg');
+    await page.click('[aria-label="Edit Goblet mini squat"]');
+    assert.equal(await box(0, 'kg').inputValue(), '8');
+    await box(0, 'kg').click(); await page.keyboard.type('heavy'); await page.click('#fixform .big');
+    assert.match(await text(page, 'fixnote'), /doesn.t look right/);
+    await box(0, 'kg').click(); await page.keyboard.type('12,5'); await snap('goblet'); await page.click('#fixform .big');
+    await page.waitForSelector('#fix', { state: 'hidden' });
+    assert.equal(await page.locator('#records li').filter({ hasText: 'Goblet' }).locator('span').innerText(), 'Best set: 8 reps, 12.5 kg');
+    await snap('shelf');
+    let s = await saved();
+    assert.deepEqual([s.gigs[0].best.goblet, s.gigs[0].reps, s.progress.goblet], [{ reps: 8, kg: 12.5 }, 127, { reps: 8, kg: 12.5 }]);
+    await page.click('[aria-label="Edit Dumbbell deadlift"]');
+    await box(1, 'kg').click(); await page.keyboard.type('12'); await page.keyboard.press('Tab'); // carries on to set 3, not back to set 1
+    assert.deepEqual([await box(0, 'kg').inputValue(), await box(2, 'kg').inputValue()], ['10', '12']);
+    await page.click('[data-set="2"] [data-key=reps] [data-by="-1"]');
+    await snap('sets');
+    await page.click('#fixform .big');
+    await page.reload();
+    s = await saved();
+    assert.deepEqual([s.gigs[1].sets.map((x) => [x.reps, x.kg]), s.gigs[1].reps], [[[8, 10], [8, 12], [7, 12]], 23]);
+    await open(page, 'shelf');
+    assert.match(await text(page, 'records'), /8 reps, 10 kg each hand, then 8, 7 reps, 12 kg each hand/);
+  }),
   // you did something other than what it said
   honest: () => phone('honest', async (page, snap) => {
     await page.addInitScript(() => { Math.random = () => 0.4; }); // opens with the dumbbell deadlift, 8 reps at 8 kg

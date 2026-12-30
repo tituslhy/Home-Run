@@ -2,7 +2,7 @@
 // Everything starts on a barline, which is why your reps always land on the beat.
 import { byId } from './moves.js';
 import { better } from './progress.js';
-import { barSeconds, COOL_BARS, LOOSEN_BARS, READY_BARS, setBars, swapFor, SWITCH_BARS } from './plan.js';
+import { barSeconds, COOL_BARS, LOOSEN_BARS, READY_BARS, setBars, swapFor, SWITCH_BARS, warmBars } from './plan.js';
 
 export const BAND = ['drums', 'bass', 'keys', 'guitar', 'horns', 'choir', 'lead'];
 
@@ -16,11 +16,11 @@ export function repAt(step, bar) {
 export class Session {
   constructor(plan) {
     this.plan = { ...plan, items: plan.items.map((i) => ({ ...i })) };
-    const bar = barSeconds(plan.bpm);
+    const { ids } = plan.warm, each = Math.floor(warmBars(plan) / ids.length), over = warmBars(plan) - each * ids.length;
     this.restBars = plan.restBars;
     this.steps = [
-      { type: 'ready', id: plan.warm.id, item: -1 },
-      { type: 'warm', id: plan.warm.id, item: -1, bars: Math.round(plan.warm.seconds / bar) - LOOSEN_BARS },
+      { type: 'ready', id: ids[0], item: -1 },
+      ...ids.map((id, i) => ({ type: 'warm', id, item: -1, bars: each + (i < over) })),
       { type: 'warm', id: 'rolls', item: -1, bars: LOOSEN_BARS },
     ];
     this.plan.items.forEach((it, i) => this.steps.push(...this.stepsFor(it, i, it.sets)));

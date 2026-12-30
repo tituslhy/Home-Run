@@ -89,7 +89,17 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 #records>div:has(details[open])>[data-play]{width:calc(50% - 8px);max-width:210px}
 #records summary{min-height:44px;display:list-item;padding:12px 0;line-height:20px;font-weight:700;cursor:pointer}
 #records ul{list-style:none;margin:0 0 8px;padding:0}
-#records li{padding:8px 0;border-top:1px solid #ffffff22}
+#records li{padding:8px 0;border-top:1px solid #ffffff22;display:flex;justify-content:space-between;align-items:center;gap:12px}
+#records [data-fix]{flex:none;min-width:44px;min-height:44px;font-size:14px;text-align:right;color:#dcc3e6;text-decoration:underline;text-underline-offset:3px}
+#fixnote{margin:4px 0 10px}
+#fixnote:empty{display:none}
+#fixsets{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:14px}
+#fixsets .did{margin-top:6px}
+#fixsets .step{color:var(--white);min-width:0}
+#fixsets .step input{color:inherit}
+#fixsets .step input[aria-invalid=true]{color:var(--pink)}
+#fixsets .step button{color:inherit}
+#fix .big{width:100%}
 #records li b{margin:0}
 #records li span{font-size:14px;color:#dcc3e6}
 #stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px}
@@ -145,6 +155,7 @@ summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:p
 .step input{width:100%;border:0;background:none;padding:0;text-align:center;font-size:21px;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums}
 .step label:has(:focus-visible){outline:3px solid var(--yellow);outline-offset:1px;border-radius:8px}
 .step input:focus-visible{outline:0}
+.step input::placeholder{color:inherit;opacity:.4}
 .step input[aria-invalid=true]{color:var(--pink)}
 .step span{font-size:12px;line-height:1.1;white-space:nowrap}
 /* A break has more to show, so the number shrinks to leave the dad some room. */

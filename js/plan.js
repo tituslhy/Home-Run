@@ -18,6 +18,7 @@ const SETS = [3, 4]; // the most you do of one move: at first, and with a few gi
 export const READY_BARS = 7; // floor moves start themselves after this, plus one bar of count-in
 export const SWITCH_BARS = 2; // time to turn over between sides
 export const COOL_BARS = 16; // four breaths of four bars
+const STRETCH_BARS = 8; // the least time worth giving a stretch
 export const LOOSEN_BARS = 6; // shoulder rolls to finish the warm-up
 const WARM_MOST = 120;
 const setup = (m, bar) => (m.kit ? 28 : (READY_BARS + 1) * bar); // seconds to get into position
@@ -89,13 +90,12 @@ export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {},
     }
   }
 
-  const warm = knee < 2 ? pool.filter((m) => m.slot === 'warm' && m.knee < 2) : [byId.swings]; // get the legs warm whenever the knee allows
   const bpm = 88 + Math.floor(rand() * 7) * 2, bar = barSeconds(bpm);
   const [short, long] = REST[minutes].map((s) => Math.round(s / bar));
   const plan = {
     seed, minutes, place, knee, later, bpm,
     restBars: short,
-    warm: { id: warm[Math.floor(rand() * warm.length)].id, seconds: WARM[minutes] },
+    warm: { ids: [], seconds: WARM[minutes] },
     coolBars: COOL_BARS,
     items: picks.map((m) => ({ id: m.id, sets: 1, ...target(m, progress) })),
   };
@@ -116,8 +116,19 @@ export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {},
   const breath = 4 * bar, more = Math.max(0, Math.floor((plan.warm.seconds - WARM_MOST) / breath));
   plan.coolBars += more * 4;
   plan.warm.seconds -= more * breath;
+  plan.warm.ids = warmUp(plan, pool, rand);
   return plan;
 }
+
+/** An easy bike at the gym about half the time. Otherwise a few dynamic stretches, legs first when the knee allows. With the girls, elephants first. */
+function warmUp(plan, pool, rand) {
+  const bike = pool.find((m) => m.slot === 'warm');
+  if (bike && rand() < 0.5) return [bike.id];
+  const rest = pool.filter((m) => m.slot === 'stretch').map((m) => ({ id: m.id, k: { elephant: -2, legswings: -1 }[m.id] ?? rand() })).sort((a, b) => a.k - b.k);
+  return rest.slice(0, Math.min(4, Math.max(1, Math.floor(warmBars(plan) / STRETCH_BARS)))).map((m) => m.id);
+}
+/** Bars of warm-up before the shoulder rolls. */
+export const warmBars = (plan) => Math.round(plan.warm.seconds / barSeconds(plan.bpm)) - LOOSEN_BARS;
 
 /** Another move for the same job. `gentle` avoids legs entirely: for when the knee says no. */
 export function swapFor(plan, index, { progress = {}, gentle = false } = {}) {

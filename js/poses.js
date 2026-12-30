@@ -83,6 +83,33 @@ export const POSES = {
     legs(p, pair((s, i) => [lift[i] * 7, ANKLE + lift[i] * 13, s * 6]), FWD);
     return arms(p, pair((s, i) => [4 + (lift[1 - i] - lift[i]) * 13, 43 + lift[1 - i] * 5, s * 15]), HANG);
   },
+  legswings: (k, total) => { // four swings, then the other leg
+    const leg = 1 - (Math.floor(total / 16) % 2), a = 5 + 29 * Math.sin((total * Math.PI) / 2), p = upright();
+    const feet = p.ft.map((f, i) => (i === leg ? add(p.hj[i], slope(a - 90), LEG) : f));
+    return arms(legs(p, feet, FWD), [[2, 59, -30], [1, 45, 17]], [[0, -1, -0.4], [-1, 0, 0.8]]);
+  },
+  hiphinge: (k) => {
+    const p = upright([mix(0, -9, k), mix(42.6, 41, k), 0], mix(0, 58, k));
+    return arms(p, pair((s) => add(add(p.hip, p.up, 5), [0, 0, 1], s * 12)), both([-1, 0.2, 1]));
+  },
+  twists: (k, total) => { // the ribs turn, the hips don't
+    const a = rad(40 * Math.sin((total * Math.PI) / 4)), p = upright();
+    const turn = (v, by = 1) => [v[0] * Math.cos(a * by) - v[2] * Math.sin(a * by), v[1], v[0] * Math.sin(a * by) + v[2] * Math.cos(a * by)];
+    Object.assign(p, { sh: p.sh.map((v) => turn(v)), front: turn(p.front), side: turn(p.side), headFront: turn(p.headFront) });
+    return arms(p, [turn([13, 57, 7]), turn([15, 60, -7])], [turn([0.3, -0.3, -1]), turn([0.3, -0.3, 1])]);
+  },
+  reach: (k, total) => { // one arm goes up and over, and the next bar is the other one
+    const i = 1 - (Math.floor(total / 4) % 2), to = i ? -1 : 1, a = rad(20 * k) * to, p = upright();
+    const up = [0, Math.cos(a), Math.sin(a)], side = [0, -Math.sin(a), Math.cos(a)];
+    Object.assign(p, { up, side, neck: add(p.hip, up, T), headUp: up });
+    p.head = add(p.neck, up, 14.5); p.sh = pair((s) => add(add(p.neck, up, -5), side, s * BONES.shoulder));
+    const hand = pair((s, j) => { const turn = rad(j === i ? mix(-84, 112, k) : -84); return add(p.sh[j], [0.08, Math.sin(turn), s * Math.cos(turn)], 32); }); // out wide, then over
+    return arms(p, hand, pair((s, j) => (j === i ? [-1 + k, 0, s * k] : [-1, 0, 0.15 * s])));
+  },
+  elephant: (k, total) => { // the near arm is a trunk, swaying up and down
+    const p = POSES.march(k, total), sway = Math.sin((total * Math.PI) / 4);
+    return arms(p, [p.ha[0], add(add(p.sh[1], slope(-6 + sway * 27), 32), [0, 0, -8])], [HANG[0], [0.2, -1, 0.5]]);
+  },
   rolls: (k, total) => { // forwards, up, back, down
     const a = (total * Math.PI) / 2, off = [Math.cos(a) * 6, Math.sin(a) * 5, 0], p = upright();
     p.sh = p.sh.map((s) => add(s, off));

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { byId } from '../js/moves.js';
 import { adapt, makePlan, rng, target } from '../js/plan.js';
-import { bank, did, reading, recap, cameTrue, forecast, heatOf, proof, room, suggest, heatAt, journey, roomAt } from '../js/progress.js';
+import { amend, bank, did, reading, recap, setsOf, cameTrue, forecast, heatOf, proof, room, suggest, heatAt, journey, roomAt } from '../js/progress.js';
 import { clean, DRAFT, saveDraft, takeDraft } from '../js/store.js';
 import { Session } from '../js/session.js';
 
@@ -242,4 +242,32 @@ test('records from before every set was saved show the best one, and older ones 
   const old = gig(MON, 25, { bpm: 92, moves: ['plank', 'hinge', 'clam', 'gone'], best: { plank: { reps: 8, kg: 0 }, hinge: { reps: 8, kg: 10 } } });
   assert.deepEqual(recap(old), [{ id: 'plank', text: 'Best set: 20 sec' }, { id: 'hinge', text: 'Best set: 8 reps, 10 kg each hand' }, { id: 'clam', text: '' }]);
   for (const sets of ['x', [null], [{ id: 'hinge', reps: '<b>', kg: 1 }]]) assert.deepEqual(recap(gig(MON, 8, { sets, moves: ['bridge'] })), [{ id: 'bridge', text: '' }]);
+});
+
+test('fixing a record changes the sets, the best, the total and what comes next', () => {
+  const g = gig(MON, 15, { reps: 60, moves: ['goblet', 'sidelift'], sets: [{ id: 'goblet', reps: 8, kg: 8 }, { id: 'sidelift', reps: 8, kg: 0 }, { id: 'goblet', reps: 8, kg: 8 }], best: { goblet: { reps: 8, kg: 8 }, sidelift: { reps: 8, kg: 0 } } });
+  const state = { gigs: [g], progress: { goblet: { reps: 10, kg: 8 } } }, before = structuredClone(state);
+  const next = amend(state, g, 'goblet', [{ reps: 8, kg: 12.5 }, { reps: 6, kg: 12.5 }], '2026-12-30T00:00:00.000Z');
+  assert.deepEqual(state, before); // a sync may be reading the original
+  assert.deepEqual(next.gigs[0].sets, [{ id: 'goblet', reps: 8, kg: 12.5 }, { id: 'sidelift', reps: 8, kg: 0 }, { id: 'goblet', reps: 6, kg: 12.5 }]);
+  assert.deepEqual([next.gigs[0].best.goblet, next.gigs[0].reps, next.gigs[0].edited], [{ reps: 8, kg: 12.5 }, 58, '2026-12-30T00:00:00.000Z']);
+  assert.deepEqual(next.progress.goblet, { reps: 10, kg: 12.5 }); // the "easy" still counts
+  assert.equal(amend(state, g, 'sidelift', [{ reps: 10, kg: 0 }]).gigs[0].reps, 64); // two sides
+});
+
+test('a gig that only kept its best set can be fixed too, and an old gig leaves the next one alone', () => {
+  const old = gig(MON, 25, { reps: 127, moves: ['goblet'], best: { goblet: { reps: 8, kg: 8 } } }), state = { gigs: [old], progress: { goblet: { reps: 8, kg: 7 } } };
+  assert.deepEqual(setsOf(old, 'goblet'), [{ reps: 8, kg: 8 }]);
+  const next = amend(state, old, 'goblet', [{ reps: 8, kg: 12.5 }]);
+  assert.deepEqual([next.gigs[0].best.goblet, next.gigs[0].reps, next.gigs[0].sets, next.progress.goblet], [{ reps: 8, kg: 12.5 }, 127, undefined, { reps: 8, kg: 11.5 }]);
+  const later = { ...state, gigs: [old, gig(day(2), 8, { moves: ['goblet'] })] };
+  assert.deepEqual(amend(later, old, 'goblet', [{ reps: 8, kg: 12.5 }]).progress, state.progress);
+  assert.deepEqual(setsOf(gig(MON), 'bridge'), []); // nothing was kept, so nothing to fix
+});
+
+test('holds are fixed in seconds', () => {
+  const g = gig(MON, 8, { bpm: 96, reps: 20, moves: ['plank'], sets: [{ id: 'plank', reps: 12, kg: 0 }], best: { plank: { reps: 12, kg: 0 } } });
+  assert.deepEqual(setsOf(g, 'plank'), [{ reps: 30, kg: 0 }]);
+  const next = amend({ gigs: [g], progress: {} }, g, 'plank', [{ reps: 40, kg: 0 }]).gigs[0];
+  assert.deepEqual([next.sets, next.best.plank.reps, next.reps], [[{ id: 'plank', reps: 16, kg: 0, seconds: 40 }], 16, 24]);
 });

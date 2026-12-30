@@ -48,3 +48,11 @@ test('a phone that belongs to someone else is never mixed up', () => {
   assert.equal(canUse('a', 'a'), true);
   assert.equal(canUse('a', 'b'), false);
 });
+
+test('the newest correction wins on every phone, and a guest credit stays on its own', () => {
+  const plain = gig(1), mine = { ...plain, title: 'Clam Jam (feat. Zebedina)' }, fixed = { ...plain, reps: 99, edited: '2027-01-02T00:00:00.000Z' };
+  assert.equal(mergeGigs([mine], [plain])[0].title, mine.title);
+  assert.deepEqual(mergeGigs([mine], [fixed])[0], { ...fixed, title: mine.title });
+  assert.equal(mergeGigs([{ ...mine, reps: 50, edited: '2027-01-03T00:00:00.000Z' }], [fixed])[0].reps, 50);
+  assert.equal(toRow(fixed).details.edited, fixed.edited);
+});

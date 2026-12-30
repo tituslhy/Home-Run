@@ -42,6 +42,7 @@ const PROPS = {
   sofa: () => [box(28, 60, 0, 23, -30, 30, PURPLE, { veil: true }), box(52, 62, 23, 40, -30, 30, LIGHT, { veil: true })],
   wall: () => [box(41, 50, 0, 98, -40, 40, PURPLE, { veil: true })],
   backwall: () => [box(-21, -12, 0, 104, -42, 42, PURPLE, { far: true })],
+  post: () => [box(-5, 5, 0, 57, -36, -30, PURPLE, { veil: true })],
   rail: () => [box(33, 45, 0, 57, -18, 18, PURPLE, { veil: true })],
   dumbbells: (p) => p.ha.flatMap((h) => bell(h, p.ha[0][1] < 36 && p.neck[0] < 6 ? [1, 0, 0] : [0, 0, 1])),
   flat: (p) => [box(-52, 8, 18, 23, -10, 10), ...legsOf(-46, 18, 8), ...legsOf(2, 18, 8), ...p.ha.flatMap((h) => bell(h, [0, 0, 1]))],

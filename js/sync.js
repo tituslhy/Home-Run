@@ -14,7 +14,7 @@ export function gigId(gig) {
   return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 }
 
-const FIELDS = ['title', 'seed', 'bpm', 'layers', 'moves', 'reps', 'seconds', 'place', 'knee', 'minutes', 'best', 'sets', 'feels'];
+const FIELDS = ['title', 'seed', 'bpm', 'layers', 'moves', 'reps', 'seconds', 'place', 'knee', 'minutes', 'best', 'sets', 'feels', 'edited'];
 /** What the account stores for a gig: listed fields only, and never a daughter's guest credit. */
 export function toRow(gig) {
   const details = Object.fromEntries(FIELDS.filter((k) => gig[k] !== undefined).map((k) => [k, gig[k]]));
@@ -23,14 +23,17 @@ export function toRow(gig) {
 }
 export const fromRow = (row) => ({ ...row.details, date: iso(row.played_at) });
 
-/** Every gig once, oldest first. This phone's copy wins, because it still has the guest credits. */
+const newer = (a, b) => (Date.parse(a?.edited) || 0) > (Date.parse(b?.edited) || 0);
+/** Every gig once, oldest first. The newest correction wins, and otherwise this phone's copy. Either way it keeps its own title, with the guest credits. */
 export function mergeGigs(local, remote) {
-  const all = new Map([...remote, ...local].map((g) => [gigId(g), g]));
+  const all = new Map(remote.map((g) => [gigId(g), g]));
+  for (const g of local) { const id = gigId(g), r = all.get(id); all.set(id, r && newer(r, g) ? { ...r, title: g.title } : g); }
   return [...all.values()].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
 }
-export function waiting(gigs, sent) {
+/** Gigs the account doesn't have yet, or has without your latest correction. `edits` is the correction it does have, by id. */
+export function waiting(gigs, sent, edits = {}) {
   const there = new Set(sent);
-  return gigs.filter((g) => !there.has(gigId(g)));
+  return gigs.filter((g) => { const id = gigId(g); return !there.has(id) || newer(g, { edited: edits[id] }); });
 }
 
 export const toProfile = ({ progress, prefs, mild, voice, forecast }) => ({ progress, prefs, mild, voice, ...(forecast && { forecast }) });
