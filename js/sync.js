@@ -38,7 +38,11 @@ export function waiting(gigs, sent, edits = {}) {
 
 export const toProfile = ({ progress, prefs, mild, voice, forecast }) => ({ progress, prefs, mild, voice, ...(forecast && { forecast }) });
 const byName = (a, b) => (a < b ? -1 : 1); // keys never repeat
-const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort(byName).map((k) => [k, sorted(v[k])])) : v);
+function sorted(v) {
+  if (Array.isArray(v)) return v.map((x) => sorted(x));
+  if (!v || typeof v !== 'object') return v;
+  return Object.fromEntries(Object.keys(v).sort(byName).map((k) => [k, sorted(v[k])]));
+}
 /** Equal, whatever order the keys come in: the database does not keep it. */
 export const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 
