@@ -117,8 +117,10 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 #stats span{font-size:14px}
 .settings{background:var(--plum);color:var(--white)}
 .settings .in{display:grid;gap:12px}
+.row[hidden]{display:none}
+.row select{color:var(--white);font:inherit}
 .row{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:46px;font-weight:600}
-.row input:not([type=checkbox]),textarea{background:var(--ink);border:2.5px solid #a77bbd;border-radius:10px;padding:9px 12px;width:150px;font-size:16px}
+.row input:not([type=checkbox]),.row select,textarea{background:var(--ink);border:2.5px solid #a77bbd;border-radius:10px;padding:9px 12px;width:150px;font-size:16px}
 textarea{width:100%;margin:10px 0;font-size:16px}
 input[type=checkbox]{appearance:none;width:58px;height:34px;border-radius:99px;background:var(--ink);border:2.5px solid #a77bbd;position:relative;flex:none;cursor:pointer}
 input[type=checkbox]::after{content:"";position:absolute;width:23px;height:23px;border-radius:50%;background:#a77bbd;top:3px;left:3px;transition:left .15s}
