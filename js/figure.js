@@ -18,7 +18,7 @@ const cameras = Object.fromEntries(Object.entries(VIEWS).map(([id, v]) => {
   return [id, { right: [Math.cos(y), 0, -Math.sin(y)], up: add([0, Math.cos(p), 0], flat, -Math.sin(p)), to: add(flat.map((v2) => v2 * Math.cos(p)), [0, Math.sin(p), 0]) }];
 }));
 
-const shade = (hex, k) => { const v = parseInt(hex.slice(1), 16); return `rgb(${[16, 8, 0].map((s) => Math.round(((v >> s) & 255) * k)).join()})`; };
+const shade = (hex, k) => { const v = Number.parseInt(hex.slice(1), 16); return `rgb(${[16, 8, 0].map((s) => Math.round(((v >> s) & 255) * k)).join()})`; };
 const PURPLE = '#8f4fb8', DARK = '#6b3490', LIGHT = '#b06fdb';
 
 // -- equipment, in the same units and the same space as the body ---------------------------------------
@@ -106,7 +106,7 @@ function body(p, who, cam, { t, smile, sweat, sleeve }) {
     const turn = (i) => (i / 40) * Math.PI * 2, steps = Array.from({ length: 40 }, (_, i) => turn(i));
     const run = (list, ok) => { // the longest stretch that passes, in order, starting where it begins
       const from = list.findIndex((d, i) => ok(d) && !ok(list.at(i - 1)));
-      return from < 0 ? (ok(list[0]) ? list : []) : [...list.slice(from), ...list.slice(0, from)].filter(ok);
+      return from < 0 ? (ok(list[0]) ? list : []) : [...list.slice(from), ...list.slice(0, from)].filter((d) => ok(d));
     };
     const edge = steps.map((a) => add(add(axis.map((v) => v * Math.cos(angle)), e1, Math.sin(angle) * Math.cos(a)), e2, Math.sin(angle) * Math.sin(a)));
     const rim = steps.map((a) => add(cam.right.map((v) => v * Math.cos(a)), cam.up, Math.sin(a)));

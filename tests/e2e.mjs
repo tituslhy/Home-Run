@@ -79,7 +79,7 @@ const jobs = {
     await page.waitForSelector('#records [data-play]');
     assert.ok((await text(page, 'records')).includes(song));
     assert.equal(await page.locator('#records details[open] li').count(), saved.gigs[0].moves.length); // the newest gig says what you did
-    assert.match(await page.locator('#records li').first().innerText(), /\d+ (reps|sec)/);
+    assert.match(await page.locator('#records li').first().innerText(), /\d (reps|sec)/);
     assert.ok(await page.evaluate(() => document.fonts.load('20px Bowlby').then((f) => f.length)));
     await snap('full-offline');
   }),
@@ -292,9 +292,9 @@ const jobs = {
     assert.equal(await reps.inputValue(), '2');
     await kg.click();
     await page.keyboard.type('12,5');
-    const left = await page.locator('#count').evaluate((e) => parseInt(e.innerText));
+    const left = await page.locator('#count').evaluate((e) => Number.parseInt(e.innerText));
     await page.waitForTimeout(6000); // the break waits for you
-    assert.ok(Math.abs(await page.locator('#count').evaluate((e) => parseInt(e.innerText)) - left) <= 3);
+    assert.ok(Math.abs(await page.locator('#count').evaluate((e) => Number.parseInt(e.innerText)) - left) <= 3);
     await reps.fill('10');
     await snap('typing');
     await page.click('#next'); // no need to put the keyboard away first

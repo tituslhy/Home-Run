@@ -94,22 +94,22 @@ export function forecast({ prefs, knee = 0, progress = {}, gigs = [], now = new 
   const seen = new Set();
   let played;
   const runs = Array.from({ length: RUNS }, () => {
-    let then = progress, reps = 0;
+    let later = progress, reps = 0;
     played = [...gigs];
     for (let i = 0; i < perWeek * 4; i++) {
-      const plan = makePlan({ ...prefs, knee, progress: then, gigs: played, seed: Math.floor(rand() * 1e9) });
+      const plan = makePlan({ ...prefs, knee, progress: later, gigs: played, seed: Math.floor(rand() * 1e9) });
       for (const it of plan.items) {
         const r = rand();
         reps += allReps(it);
         seen.add(it.id);
-        then = adapt(byId[it.id], then, r < easy ? 'easy' : r > 1 - brutal ? 'brutal' : 'good');
+        later = adapt(byId[it.id], later, r < easy ? 'easy' : r > 1 - brutal ? 'brutal' : 'good');
       }
       played.push({ moves: plan.items.map((it) => it.id), minutes: plan.minutes, seconds: plan.minutes * 60 });
     }
-    return { then, reps };
+    return { later, reps };
   });
   const reps = middle(runs.map((r) => r.reps), (a, b) => a - b);
-  const likely = (id) => middle(runs.map((r) => target(byId[id], r.then)), (a, b) => a.kg - b.kg || a.reps - b.reps);
+  const likely = (id) => middle(runs.map((r) => target(byId[id], r.later)), (a, b) => a.kg - b.kg || a.reps - b.reps);
   const date = new Date(now);
   date.setDate(date.getDate() + 28);
   const first = gigs.reduce((most, g) => Math.max(most, daysSince(g.date, now)), 0);
@@ -195,7 +195,7 @@ export function recap(g) {
 /** A number somebody typed, or null if it isn't one we can use. */
 export function reading(text, { min = 0, max, whole = false }) {
   const t = String(text).trim().replace(',', '.');
-  if (!(whole ? /^\d+$/ : /^(\d+\.?\d*|\.\d+)$/).test(t)) return null;
+  if (!(whole ? /^\d+$/ : /^(\d+(\.\d*)?|\.\d+)$/).test(t)) return null;
   const n = Math.round(Number(t) * 100) / 100;
   return n >= min && n <= max ? n : null;
 }

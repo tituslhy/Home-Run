@@ -271,15 +271,17 @@ export async function renderWav(record) {
   const ctx = new OfflineAudioContext(1, Math.ceil((bars.length * len + 3) * rate), rate);
   const band = new Band(ctx);
   const write = (i) => band.bar(bars[i], song, i, 0.05 + i * len, record.bpm);
+  let handed = [];
   if (ctx.suspend) { // hand it one bar at a time: much quicker than queuing thousands of notes up front
     write(0);
-    for (let i = 1; i < bars.length; i++) ctx.suspend(i * len - 0.1).then(() => { write(i); ctx.resume(); });
+    handed = bars.slice(1).map((_, i) => ctx.suspend((i + 1) * len - 0.1).then(() => { write(i + 1); return ctx.resume(); }));
   } else bars.forEach((_, i) => write(i));
   band.crash(0.05 + bars.length * len);
   band.chord(song, 0).forEach((n) => band.keys(n + 12, 0.05 + bars.length * len, 2.5));
-  const data = (await ctx.startRendering()).getChannelData(0);
+  const [sound] = await Promise.all([ctx.startRendering(), ...handed]); // a bar that fails is an error, not a gap in the song
+  const data = sound.getChannelData(0);
   const out = new DataView(new ArrayBuffer(44 + data.length * 2));
-  const str = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  const str = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.codePointAt(0)));
   str(0, 'RIFF'); out.setUint32(4, 36 + data.length * 2, true); str(8, 'WAVEfmt ');
   out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
   out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true);
