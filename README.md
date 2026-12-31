@@ -44,6 +44,8 @@ After the first visit it works with no signal, which is handy in a basement gym.
 - **It adapts.** Tap Easy, Good or Brutal while you rest and it adjusts next time: reps first, then weight.
 - **What you really did.** Did 10 instead of 8, or grabbed a heavier dumbbell? Fix it on the break screen. Next time starts from there.
 - **Look how far you've come.** The poster rewinds to day one and replays every gig until today.
+- **A nudge, not a shove.** Home says when your last gig was, with a kind word that fits the gap. Sore, tired or busy is a fine answer.
+- **A line a day.** Something cheeky and encouraging above the big button. Add your own to `QUOTES` in `js/copy.js`.
 - **No streaks to lose.** Two gigs is a good week. The heat only goes up.
 - **With the girls:** exercises become giraffes, bears and drawbridges, and the coach stops swearing.
 

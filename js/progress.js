@@ -37,6 +37,13 @@ export function suggest({ gigs, knee = 0, place = 'gym', now = new Date() }) {
       : `${minutes} is a good way into this week.`);
 }
 
+/** When you last played, how many days ago that was, and whether it worked your legs. Null before the first gig. */
+export function lastGig(gigs, now = new Date()) {
+  if (!gigs.length) return null;
+  const g = gigs.reduce((a, b) => (Date.parse(b.date) > Date.parse(a.date) ? b : a));
+  return { date: g.date, days: Math.max(0, daysSince(g.date, now)), legs: g.moves.some((id) => byId[id]?.works.includes('legs')) };
+}
+
 /** Holds are counted in bars, and a bar is longer in a slow song. */
 export const holdSeconds = (bars, bpm) => Math.round((bars * 240) / bpm / 5) * 5;
 

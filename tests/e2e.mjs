@@ -158,6 +158,23 @@ const jobs = {
     assert.equal(await page.locator('#records b b').count(), 0);
   }),
   // turning over: the voice cuts the sound there too, and the count has to carry on to side two
+  nudge: () => phone('nudge', async (page, snap) => {
+    assert.ok(await page.locator('#last').isHidden()); // nothing to say before the first gig
+    await page.clock.install({ time: new Date(2026, 11, 31, 17) });
+    await page.evaluate((date) => localStorage.setItem('dadband.v1', JSON.stringify({ v: 2, gigs: [{ date, seed: 1, bpm: 90, layers: ['drums'], moves: ['bridge'], reps: 60, seconds: 480, minutes: 8, title: 'Glutes Don\'t Lie' }] })), new Date(2026, 11, 29, 20).toISOString());
+    await page.reload();
+    assert.match(await text(page, 'last'), /Last gig: 2 days ago \(.*29.*\)\s+Legs still sore\?/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    const today = await text(page, 'quote');
+    assert.ok(today);
+    await snap('full-home');
+    await page.clock.setSystemTime(new Date(2027, 0, 4, 9)); // left open in a pocket until Monday
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert.match(await text(page, 'last'), /6 days ago/);
+    assert.notEqual(await text(page, 'quote'), today);
+    await page.evaluate(() => document.getElementById('home').classList.add('locked')); // the login page keeps it to itself
+    assert.ok(await page.locator('#last').isHidden() && await page.locator('#quote').isHidden());
+  }),
   sides: () => phone('sides', async (page, snap) => {
     await page.addInitScript(() => { Math.random = () => 0.1; speechSynthesis.speak = (u) => { if (/switch/i.test(u.text)) window.sound.suspend(); setTimeout(() => u.onend?.(), 1200); }; }); // opens with the side leg lift
     await page.reload();
