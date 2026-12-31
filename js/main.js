@@ -11,6 +11,7 @@ import { cover } from './cover.js';
 import * as copy from './copy.js';
 import { clean, dropDraft, load, save, saveDraft, takeDraft } from './store.js';
 import { Account, connect } from './account.js';
+import { Nudges } from './nudges.js';
 import { gigId, mergeGigs, same } from './sync.js';
 
 const $ = (id) => document.getElementById(id);
@@ -862,14 +863,59 @@ $('again').onclick = () => { asking = true; $('email').value = account.status().
 $('signout').onclick = async () => {
   const { waiting } = account.status();
   if (!confirm(waiting ? `${waiting} ${waiting === 1 ? 'gig has' : 'gigs have'} not been uploaded and will be lost. Sign out anyway?` : 'Sign out? Your records stay in your account. This phone is cleared, including the girls\' names, which are only kept here.')) return;
+  await nudges.off(); // before the login goes, or the row can't be changed
   await account.signOut();
   $('settings').close();
 };
 $('erase').onclick = async () => {
   if (!confirm('Delete your account and every record in it, for good? This cannot be undone.')) return;
   const result = await account.deleteAccount();
-  if (result === 'ok') $('settings').close();
+  if (result === 'ok') { await nudges.drop(); $('settings').close(); }
   else $('settingsnote').textContent = result === 'signin' ? 'Log in again first, then delete.' : result === 'offline' ? 'No signal, so nothing was deleted.' : 'That didn\'t work, so nothing was deleted. Try again later.';
+};
+
+// -- phone nudges: at most one a week, and only if you ask for them -----------------------------------------
+const nudges = new Nudges({ client });
+const NUDGE = {
+  ok: 'At most one a week, and only after 4 days without a gig.',
+  off: 'Off. If you turn it on: at most one a week, and only after 4 days without a gig.',
+  install: 'On an iPhone this works once Dad Band is on your Home Screen: tap Share, then Add to Home Screen, and open it from there.',
+  no: 'This browser can\'t do notifications.',
+  denied: 'Your phone is blocking notifications from Dad Band. Allow them in its settings, then try again.',
+  signin: 'Log in again first, then switch this on.',
+  offline: 'No signal, so nothing changed. Try again later.',
+  error: 'That didn\'t work, so nothing changed. Try again in a minute.',
+  unsure: 'I can\'t check this without a signal. Try again later.',
+};
+$('nudgehour').innerHTML = Array.from({ length: 17 }, (_, i) => i + 6).map((h) => `<option value="${h}">${new Date(2026, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</option>`).join('');
+$('nudgehour').value = 19;
+function showNudge(on, note) {
+  $('nudge').checked = on;
+  $('nudgetime').hidden = !on;
+  $('nudgenote').textContent = NUDGE[note];
+}
+async function renderNudges() {
+  $('nudges').hidden = embedded;
+  $('nudge').disabled = true;
+  const { on, hour, why } = await nudges.state();
+  $('nudge').disabled = !!why;
+  if (hour !== undefined) $('nudgehour').value = hour;
+  showNudge(on, why ?? (on ? 'ok' : 'off'));
+}
+document.querySelector('[data-open=settings]').addEventListener('click', renderNudges);
+$('nudge').onchange = async (e) => {
+  const want = e.target.checked;
+  e.target.disabled = true;
+  if (want) { const result = await nudges.on(+$('nudgehour').value); showNudge(result === 'ok', result); }
+  else { await nudges.off(); showNudge(false, 'off'); }
+  e.target.disabled = false;
+};
+let hourWas;
+$('nudgehour').onfocus = (e) => { hourWas = e.target.value; };
+$('nudgehour').onchange = async (e) => {
+  const result = await nudges.setHour(+e.target.value);
+  if (result === 'ok') hourWas = e.target.value; else e.target.value = hourWas;
+  $('nudgenote').textContent = NUDGE[result];
 };
 
 const cutOff = takeDraft(); // the phone closed the app halfway through a gig

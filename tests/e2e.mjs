@@ -8,8 +8,8 @@ const url = process.env.URL || 'http://localhost:8080/';
 const shots = process.argv[2];
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 
-async function phone(name, fn) {
-  const cx = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined });
+async function phone(name, fn, on = browser) {
+  const cx = await on.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined });
   await cx.addInitScript(() => localStorage.getItem('dadband.account.v1') || localStorage.setItem('dadband.account.v1', JSON.stringify({ owner: 'e2e', email: 'e2e@example.test' }))); // past the login page, never syncing
   await cx.addInitScript(() => { const A = window.AudioContext; window.AudioContext = class extends A { constructor(o) { super(o); window.sound = this; } }; });
   const page = await cx.newPage();
@@ -175,6 +175,56 @@ const jobs = {
     await page.evaluate(() => document.getElementById('home').classList.add('locked')); // the login page keeps it to itself
     assert.ok(await page.locator('#last').isHidden() && await page.locator('#quote').isHidden());
   }),
+  push: async () => { // the small headless browser refuses notifications, so this one uses the full Chromium
+    const full = await chromium.launch({ channel: 'chromium' });
+    try {
+      await phone('push', async (page, snap, cx) => {
+        await cx.grantPermissions(['notifications']);
+        let row = null; // a pretend account, and a pretend push service
+        await cx.route('https://*.supabase.co/**', async (route) => {
+          const q = route.request(), json = (body) => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, contentType: 'application/json', body: JSON.stringify(body) });
+          if (!q.url().includes('/rest/v1/nudges') || q.method() === 'OPTIONS') return json([]);
+          if (q.method() !== 'GET') row = { ...row, ...[q.postDataJSON()].flat()[0] };
+          return json(q.method() === 'GET' && row ? [row] : []);
+        });
+        await cx.addInitScript(() => {
+          localStorage.setItem('dadband.session', JSON.stringify({ access_token: 'a.b.c', refresh_token: 'r', token_type: 'bearer', expires_in: 9e6, expires_at: Math.floor(Date.now() / 1000) + 9e6, user: { id: 'e2e' } }));
+          let sub = null;
+          PushManager.prototype.getSubscription = async () => sub;
+          PushManager.prototype.subscribe = async () => (sub = { endpoint: 'https://web.push.apple.com/e2e', unsubscribe: async () => { sub = null; } });
+        });
+        await page.reload();
+        await page.evaluate(() => navigator.serviceWorker.ready);
+        const note = (re) => until(page, (r) => new RegExp(r).test(document.getElementById('nudgenote').textContent), re);
+        const lastNote = () => page.evaluate(async () => { const r = await navigator.serviceWorker.ready; for (let i = 0; i < 40; i++) { const [n] = await r.getNotifications(); if (n) { n.close(); return [n.title, n.body]; } await new Promise((f) => setTimeout(f, 100)); } return []; });
+        await open(page, 'settings');
+        await note('^Off');
+        await page.click('label:has(#nudge)');
+        await note('^At most one a week');
+        assert.equal(row.hour, 19);
+        assert.match((await lastNote())[1], /Nudges are on/);
+        await page.selectOption('#nudgehour', '8');
+        await page.waitForTimeout(300);
+        assert.equal(row.hour, 8);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+        await page.locator('#nudges').scrollIntoViewIfNeeded();
+        await snap('settings');
+
+        const cdp = await cx.newCDPSession(page);
+        const found = new Promise((done) => { cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations: [r] }) => r && done(r.registrationId)); });
+        await cdp.send('ServiceWorker.enable');
+        await cdp.send('ServiceWorker.deliverPushMessage', { origin: new URL(url).origin, registrationId: await found, data: '' });
+        const [title, body] = await lastNote();
+        assert.equal(title, 'Dad Band');
+        assert.ok(body.length > 10 && !/Nudges are on/.test(body), body);
+
+        await page.click('label:has(#nudge)');
+        await note('^Off');
+        assert.equal(row.endpoint, null);
+        assert.ok(await page.locator('#nudgetime').isHidden());
+      }, full);
+    } finally { await full.close(); }
+  },
   sides: () => phone('sides', async (page, snap) => {
     await page.addInitScript(() => { Math.random = () => 0.1; speechSynthesis.speak = (u) => { if (/switch/i.test(u.text)) window.sound.suspend(); setTimeout(() => u.onend?.(), 1200); }; }); // opens with the side leg lift
     await page.reload();

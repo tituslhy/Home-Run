@@ -46,10 +46,11 @@ After the first visit it works with no signal, which is handy in a basement gym.
 - **Look how far you've come.** The poster rewinds to day one and replays every gig until today.
 - **A nudge, not a shove.** Home says when your last gig was, with a kind word that fits the gap. Sore, tired or busy is a fine answer.
 - **A line a day.** Something cheeky and encouraging above the big button. Add your own to `QUOTES` in `js/copy.js`.
+- **A tap on the shoulder, if you want one.** Switch it on in *Backstage*, pick a time, and your phone gets a nudge at most once a week, only after 4 days without a gig. On an iPhone the app has to be on your Home Screen.
 - **No streaks to lose.** Two gigs is a good week. The heat only goes up.
 - **With the girls:** exercises become giraffes, bears and drawbridges, and the coach stops swearing.
 
-You log in with an email and password. Records are saved on the phone first, so gigs work with no signal, then synced to your account in Supabase, where the database only lets each person read their own. The girls' names never leave the phone. No tracking. *Backstage* has sign out, delete my account, and a backup you can copy. The database setup is in `supabase/migrations`, and ideas for later are in `docs/drawer`.
+You log in with an email and password. Records are saved on the phone first, so gigs work with no signal, then synced to your account in Supabase, where the database only lets each person read their own. The girls' names never leave the phone. No tracking. If you switch phone nudges on, your account also keeps your phone's push address, the hour you picked and your time zone. The nudge itself travels empty and the phone picks the words. *Backstage* has sign out, delete my account, and a backup you can copy. The database setup is in `supabase/migrations`, and ideas for later are in `docs/drawer`.
 
 ## About the knee
 
@@ -70,6 +71,7 @@ giving way means go and see someone.
 | `js/music.js` | The band. Every sound is synthesised, no audio files |
 | `js/draw.js` | Dad, the girls and the gym equipment |
 | `js/copy.js` | All the jokes. `[spicy\|mild]` picks by the swearing setting |
+| `js/nudges.js` | Switches phone nudges on and off. The sender is `supabase/functions/nudge`, woken by an hourly job in the database |
 | `js/main.js` | Screens and buttons |
 | `sw.js` | Offline support. Bump the version here, in `index.html` and in `package.json` when you change any file |
 
