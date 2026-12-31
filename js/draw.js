@@ -119,7 +119,7 @@ export function person(g, x, y, scale, pose, who = DAD, { flip = false, t = 0, s
 }
 
 function shade(hex, k) {
-  const v = parseInt(hex.slice(1), 16);
+  const v = Number.parseInt(hex.slice(1), 16);
   return `rgb(${[16, 8, 0].map((s) => Math.round(((v >> s) & 255) * k)).join()})`;
 }
 

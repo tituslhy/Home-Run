@@ -17,9 +17,9 @@
 <body>
 <main id="home">
   <section class="poster">
-    <canvas id="poster" role="img" aria-label="A strong dad in a headband lifting a guitar to the sky, with his two girls cheering"></canvas>
+    <canvas id="poster">A strong dad in a headband lifting a guitar to the sky, with his two girls cheering</canvas>
     <h1>Dad Band</h1>
-    <small id="version">v0.1.9</small>
+    <small id="version">v0.1.10</small>
     <div id="heat">
       <span class="now"><b id="deg"></b><span id="venue"></span></span>
       <span id="mood" aria-live="polite"></span>
@@ -74,7 +74,7 @@
   </div>
 </dialog>
 <dialog id="fix" class="shelf" aria-labelledby="fix-title">
-  <div class="top"><h2 id="fix-title"></h2><button class="icon" data-close aria-label="Close without saving">&times;</button></div>
+  <div class="top"><h2 id="fix-title">Fix this move</h2><button class="icon" data-close aria-label="Close without saving">&times;</button></div>
   <form class="in" id="fixform" novalidate>
     <p id="fixnote"></p>
     <ol id="fixsets"></ol>
@@ -112,15 +112,15 @@
 <main id="show" hidden>
   <header><button id="quit" class="icon" aria-label="End the gig">&times;</button><div id="bar"><i></i></div><span id="clock"></span></header>
   <div id="band" aria-label="Who is playing"></div>
-  <div class="stage"><canvas id="stage" aria-hidden="true"></canvas></div>
+  <div class="stage" aria-hidden="true"><canvas id="stage"></canvas></div>
   <button id="turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg><b></b></button>
   <div id="count" aria-live="off"></div>
-  <div class="words"><h2 id="what"></h2><p id="cue" role="status"></p><p id="watch"></p></div>
+  <div class="words"><h2 id="what">Get ready</h2><p id="cue" role="status"></p><p id="watch"></p></div>
   <div id="feel" hidden>
     <p id="asked"></p>
     <div class="did">
-      <div class="step" id="didreps"><button type="button" data-by="-1">&minus;</button><label><input inputmode="numeric" autocomplete="off" enterkeyhint="done"><span></span></label><button type="button" data-by="1">+</button></div>
-      <div class="step" id="didkg"><button type="button" data-by="-1">&minus;</button><label><input inputmode="decimal" autocomplete="off" enterkeyhint="done"><span></span></label><button type="button" data-by="1">+</button></div>
+      <div class="step" id="didreps"><button type="button" data-by="-1">&minus;</button><label><input inputmode="numeric" autocomplete="off" enterkeyhint="done"><span>reps</span></label><button type="button" data-by="1">+</button></div>
+      <div class="step" id="didkg"><button type="button" data-by="-1">&minus;</button><label><input inputmode="decimal" autocomplete="off" enterkeyhint="done"><span>kg</span></label><button type="button" data-by="1">+</button></div>
     </div>
     <div class="seg"><button data-feel="easy">Easy</button><button data-feel="good">Good</button><button data-feel="brutal">Brutal</button></div>
   </div>
@@ -134,10 +134,10 @@
 </main>
 
 <main id="encore" hidden>
-  <canvas id="party" aria-hidden="true"></canvas>
+  <div class="bare" aria-hidden="true"><canvas id="party"></canvas></div>
   <p id="cheers"></p>
   <div id="sleeve"></div>
-  <h2 id="song"></h2>
+  <h2 id="song">Your song</h2>
   <div id="heatup"><b></b><span class="gauge"><i></i></span></div>
   <p id="proof"></p>
   <p id="promo"></p>

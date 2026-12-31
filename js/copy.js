@@ -3,7 +3,7 @@ let mild = false;
 const names = { big: 'Big One', little: 'Little One' };
 export const configure = (s) => { mild = !!s.mild; Object.assign(names, s.names); };
 export const say = (s, forceMild = false) => s
-  .replace(/\[([^|\]]*)\|([^\]]*)\]/g, (_, a, b) => (mild || forceMild ? b : a))
+  .replace(/\[([^[|\]]*)\|([^[\]]*)\]/g, (_, a, b) => (mild || forceMild ? b : a))
   .replace(/\{(\w+)\}/g, (_, k) => names[k] ?? '');
 
 export const INSTRUMENT = {

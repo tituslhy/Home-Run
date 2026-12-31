@@ -6,7 +6,7 @@ export function gigId(gig) {
   const text = `${iso(gig.date)}|${gig.seed}`;
   const hex = [1, 2, 3, 4].map((salt) => {
     let h = Math.imul(salt, 0x9e3779b1) ^ 0x811c9dc5;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193 + salt * 2);
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.codePointAt(i), 0x01000193 + salt * 2);
     h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
     h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
     return ((h ^ (h >>> 16)) >>> 0).toString(16).padStart(8, '0');
@@ -37,7 +37,8 @@ export function waiting(gigs, sent, edits = {}) {
 }
 
 export const toProfile = ({ progress, prefs, mild, voice, forecast }) => ({ progress, prefs, mild, voice, ...(forecast && { forecast }) });
-const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+const byName = (a, b) => (a < b ? -1 : 1); // keys never repeat
+const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort(byName).map((k) => [k, sorted(v[k])])) : v);
 /** Equal, whatever order the keys come in: the database does not keep it. */
 export const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 

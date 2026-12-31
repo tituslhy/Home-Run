@@ -15,7 +15,7 @@ import { Nudges } from './nudges.js';
 import { gigId, mergeGigs, same } from './sync.js';
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.codePointAt(0)};`);
 const any = (a) => a[Math.floor(Math.random() * a.length)];
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const embedded = window.self !== window.top; // a preview frame: no installs or downloads there
@@ -68,7 +68,7 @@ function crowd(g, w, h, t, hype, color, size = 1) {
 // -- the poster ------------------------------------------------------------------------------------
 const SKY = ['#2b1a66', '#6a2c8f', '#c93a7c', '#ff6b5e', '#ff9a3d'], RAY = ['#38237c', '#7f38a3', '#dd5090', '#ff8272', '#ffb052'];
 const SUN = ['#ff7a59', '#ff8f4f', '#ffae3b', '#ffcb2e', '#ffe45c'], STAGE = ['#432064', '#7b2d70', '#c2496a'];
-const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const rgb = (h) => [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16));
 const ramp = (list, k) => { const n = (list.length - 1) * Math.min(0.9999, Math.max(0, k)), i = Math.floor(n), a = rgb(list[i]), b = rgb(list[i + 1]); return `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * (n - i)))})`; };
 const warmth = (r) => { const k = (r.degrees - 20) / 80; return r.venue ? 0.3 + 0.7 * k : k; }; // a new room never looks cold
 let glow = null, aim = 0; // how hot the picture is, and how hot it is heading
@@ -328,7 +328,7 @@ async function dropRecord(r) {
 }
 $('records').onclick = async (e) => {
   const drop = e.target.closest('[data-drop]'), gone = drop && state.gigs.find((x) => gigId(x) === drop.dataset.drop);
-  if (gone) { dropRecord(gone); return; }
+  if (gone) { await dropRecord(gone); return; }
   const edit = e.target.closest('[data-fix]'), wrong = edit && state.gigs.find((x) => gigId(x) === edit.closest('details').dataset.gig);
   if (wrong) { openFix(wrong, edit.dataset.fix); return; }
   const el = e.target.closest('[data-play]');
@@ -409,7 +409,7 @@ $('play').onclick = async () => {
   $('paused').hidden = true;
   $('feel').hidden = true;
   $('band').innerHTML = '<p>Finish a move, add an instrument</p>' + BAND.slice(0, plan.items.length + 1).map((b) => `<span data-b="${b}">${copy.INSTRUMENT[b]}</span>`).join('');
-  screenOn();
+  void screenOn();
   await ready;
   if (gig) { gig.next = ctx.currentTime + 0.15; gig.timer = setInterval(schedule, 30); schedule(); }
 };
@@ -592,7 +592,7 @@ async function resume() {
   if (!gig?.clock.resume()) return; // a second tap has nothing left to do
   gig.roadie = new Roadie();
   $('paused').hidden = true;
-  screenOn();
+  void screenOn();
 }
 $('pause').onclick = $('quit').onclick = pause;
 $('resume').onclick = resume;
@@ -609,7 +609,10 @@ $('leave').onclick = async () => {
   else { dropDraft(); endShow(); go('home'); renderHome(); }
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-addEventListener('keydown', (e) => { if (!$('show').hidden && e.key === 'Escape') (gig?.clock.paused ? resume() : pause()); });
+addEventListener('keydown', (e) => {
+  if ($('show').hidden || e.key !== 'Escape') return;
+  if (gig?.clock.paused) void resume(); else pause();
+});
 
 function burst(n) {
   if (still.matches) return;
@@ -645,7 +648,7 @@ function drawShow(dt, t) {
   g.beginPath(); g.ellipse(cx, floor + 4, Math.min(w * 0.42, 210) * (1 + pulse * 0.03), 19, 0, 0, 7); g.fill();
 
   const girls = plan.place === 'girls' && b.type !== 'cool';
-  const digits = parseFloat(getComputedStyle($('count')).fontSize) * 0.9 + 34; // keep clear of the number
+  const digits = Number.parseFloat(getComputedStyle($('count')).fontSize) * 0.9 + 34; // keep clear of the number
   if (b.type === 'cool') { // the breathing circle is the whole show
     const k = breath(total), R = Math.min(w, h) * (0.12 + 0.2 * k);
     g.fillStyle = C.teal; g.globalAlpha = 0.3; g.beginPath(); g.arc(cx, h * 0.42, R * 1.2, 0, 7); g.fill();
