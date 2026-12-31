@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Nudges } from '../js/nudges.js';
 import { makeKeys, matches, send } from '../supabase/functions/nudge/send.js';
 
@@ -76,6 +77,7 @@ test('the push is signed for that push service, says nothing, and is sent once',
   const [[url, { headers, body }]] = calls;
   assert.equal(url, 'https://web.push.apple.com/x');
   assert.equal(body, undefined);
+  assert.equal(headers.Topic, undefined); // Apple refuses a topic that isn't whole base64, and one a week never piles up
   const [, head, claims, sig, k] = headers.Authorization.match(/^vapid t=([\w-]+)\.([\w-]+)\.([\w-]+), k=([\w-]+)$/);
   const raw = Buffer.from(k, 'base64url');
   assert.equal(raw.length, 65);
@@ -87,7 +89,7 @@ test('the push is signed for that push service, says nothing, and is sent once',
   assert.ok(exp - Date.now() / 1000 < 86400);
 });
 test('a push service saying no is told apart from a phone that left', async () => {
-  const keys = await makeKeys(), says = (status) => send('https://web.push.apple.com/x', keys, 'https://example.test', async () => ({ ok: false, status }));
+  const keys = await makeKeys(), says = (status) => send('https://web.push.apple.com/x', keys, 'https://example.test', async () => ({ ok: false, status, text: async () => '{"reason":"Test"}' }));
   assert.equal(await says(410), 'gone');
   assert.equal(await says(404), 'gone');
   assert.equal(await says(403), 'refused');
@@ -96,4 +98,13 @@ test('a push service saying no is told apart from a phone that left', async () =
 test('only the hourly job gets in', async () => {
   assert.equal(await matches('abc', 'abc'), true);
   for (const [a, b] of [['abd', 'abc'], [null, 'abc'], ['', ''], [null, undefined]]) assert.equal(await matches(a, b), false);
+});
+test('the jokes fit a lock screen, never repeat, never swear and never shove', () => {
+  const lines = [...readFileSync(new URL('../sw.js', import.meta.url), 'utf8').match(/const NUDGES = \[([^]*?)\n\];/)[1].matchAll(/^ {2}'(.*)',$/gm)].map((m) => m[1].replaceAll("\\'", "'"));
+  assert.ok(lines.length >= 12);
+  assert.equal(new Set(lines).size, lines.length);
+  for (const line of lines) {
+    assert.ok(line.length <= 90, line);
+    assert.doesNotMatch(line, /shit|fuck|bloody|damn|hell\b|lazy|should|must|excuse/i);
+  }
 });
