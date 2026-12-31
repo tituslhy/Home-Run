@@ -76,6 +76,7 @@ test('the push is signed for that push service, says nothing, and is sent once',
   const [[url, { headers, body }]] = calls;
   assert.equal(url, 'https://web.push.apple.com/x');
   assert.equal(body, undefined);
+  assert.equal(headers.Topic, undefined); // Apple refuses a topic that isn't whole base64, and one a week never piles up
   const [, head, claims, sig, k] = headers.Authorization.match(/^vapid t=([\w-]+)\.([\w-]+)\.([\w-]+), k=([\w-]+)$/);
   const raw = Buffer.from(k, 'base64url');
   assert.equal(raw.length, 65);
@@ -87,7 +88,7 @@ test('the push is signed for that push service, says nothing, and is sent once',
   assert.ok(exp - Date.now() / 1000 < 86400);
 });
 test('a push service saying no is told apart from a phone that left', async () => {
-  const keys = await makeKeys(), says = (status) => send('https://web.push.apple.com/x', keys, 'https://example.test', async () => ({ ok: false, status }));
+  const keys = await makeKeys(), says = (status) => send('https://web.push.apple.com/x', keys, 'https://example.test', async () => ({ ok: false, status, text: async () => '{"reason":"Test"}' }));
   assert.equal(await says(410), 'gone');
   assert.equal(await says(404), 'gone');
   assert.equal(await says(403), 'refused');

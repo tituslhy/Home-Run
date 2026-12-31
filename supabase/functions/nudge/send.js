@@ -22,12 +22,14 @@ export async function signed(endpoint, { publicKey, jwk }, contact, now = Date.n
 /** 'sent', 'gone' (that phone said goodbye), 'refused' (try another day) or 'unsure' (it may have arrived). */
 export async function send(endpoint, keys, contact, post = fetch) {
   try {
-    const { ok, status } = await post(endpoint, {
+    const reply = await post(endpoint, {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10_000),
-      headers: { Authorization: await signed(endpoint, keys, contact), TTL: '14400', Urgency: 'normal', Topic: 'nudge' }, // four hours late is too late
+      headers: { Authorization: await signed(endpoint, keys, contact), TTL: '14400', Urgency: 'normal' }, // four hours late is too late
     });
-    if (ok) return 'sent';
-    return status === 404 || status === 410 ? 'gone' : 'refused';
+    if (reply.ok) return 'sent';
+    if (reply.status === 404 || reply.status === 410) return 'gone';
+    console.error('refused', new URL(endpoint).host, reply.status, (await reply.text().catch(() => '')).slice(0, 200)); // the reason, never the address
+    return 'refused';
   } catch { return 'unsure'; }
 }
 
