@@ -71,6 +71,44 @@ export const SONGS = {
 };
 export const REMIX = ['', '', '', ' (Live Downstairs)', ' (Extended Mix)', ' (Acoustic)', ' (Deluxe)', ' (Remastered)', ' (feat. {little})', ' (feat. {big})'];
 
+// A nudge, never a shove: no guilt, no streaks, and doing nothing today is always a fine answer.
+export function nudge({ days, legs }) {
+  if (days === 0) return 'That\'s today done. Feet up.';
+  if (days <= 3 && legs) return 'Legs still sore? Work on something else, or rest. Both count as looking after yourself.';
+  if (days === 1) return 'A day off is part of the song.';
+  if (days <= 3) return 'Fancy a short one? If not, the room stays warm.';
+  if (days <= 6) return 'If today has 8 minutes in it, lovely. If not, no stress.';
+  if (days <= 13) return 'Life gets busy. One short gig is plenty when you\'re ready.';
+  return 'Good to see you. The room kept your heat, so start small.';
+}
+
+// One a day, above the big button. Cheeky, on your side, and true whether or not you play today.
+export const QUOTES = [
+  'Feeling like [shit|rubbish] at work? Push-ups never schedule a follow-up meeting.',
+  'You don\'t have to feel like it. You just have to find your shoes.',
+  'Eight minutes. You\'ve waited longer for a build to finish.',
+  'Nobody ever finished a gig and said, "I wish I\'d answered more email."',
+  'Strong enough to carry both girls and the shopping. That\'s the whole dream.',
+  'Slow progress is still progress. Ask any kettle.',
+  'The dumbbells don\'t care what your boss said.',
+  'You\'re not behind. You\'re warming up.',
+  'Bad day? Pick up something heavy. Put it down. Feel oddly better.',
+  'Rest is not quitting. Even rock stars sleep on the bus.',
+  'You are somebody\'s idea of the strongest person in the world. Two somebodies, actually.',
+  'Small gigs fill big stadiums.',
+  'Be the dad who gets off the floor without making the noise.',
+  'Some days you bring the thunder. Some days you bring a light drizzle. Both water the plants.',
+  'Done badly still counts. The band has never once checked.',
+  'You\'ve survived every Monday so far. Perfect record.',
+  'Today\'s plan: be slightly harder to knock over.',
+  'Your back called. It likes where this is going.',
+  'Motivation is late again. Start without it.',
+  'You make this headband look [bloody|really] good.',
+  'Whatever today was, you still showed up for it. That\'s a rep.',
+];
+/** The same line all day, then the next one, so none comes back for three weeks. */
+export const quote = (now = new Date(), forceMild = false) => say(QUOTES[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5) % QUOTES.length], forceMild);
+
 // What the room feels like. Water is heating long before it boils.
 const MOODS = [
   [20, 'Every boil starts at room temperature.'],

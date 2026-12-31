@@ -36,6 +36,10 @@ h1{position:absolute;left:0;right:0;top:max(12px,env(safe-area-inset-top,0px));t
 .gauge i{display:block;height:100%;width:0;border-radius:9px;background:var(--yellow);transition:width 1.2s}
 .book{display:grid;gap:12px;align-content:center;padding:16px 18px max(12px,env(safe-area-inset-bottom,0px));width:100%;max-width:620px;margin:auto}
 #why{font-size:15px;font-weight:600;color:#dcc3e6;margin-top:5px}
+#last b,#last span{display:block}
+#last b{font-size:16px}
+#last span{font-size:15px;font-weight:600;color:#dcc3e6;margin-top:2px}
+#quote{font-size:16px;font-weight:700;line-height:1.35;text-align:center;text-wrap:balance;color:var(--yellow)}
 #picks{display:grid;gap:11px}
 nav{display:flex;justify-content:space-around}
 nav button{background:none;font-weight:700;font-size:16px;padding:6px 10px;text-decoration:underline;text-underline-offset:4px}
@@ -68,7 +72,7 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 #login .big{width:100%}
 #loginnote:empty{display:none}
 #loginnote{color:var(--yellow);font-weight:700}
-.locked #picks,.locked #play,.locked nav{display:none}
+.locked #last,.locked #quote,.locked #picks,.locked #play,.locked nav{display:none}
 #account{display:grid;gap:8px;overflow-wrap:anywhere}
 #who{font-weight:700}
 .setlist{background:var(--yellow)}

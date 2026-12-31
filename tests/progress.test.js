@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { byId } from '../js/moves.js';
 import { adapt, makePlan, rng, target } from '../js/plan.js';
-import { amend, bank, did, reading, recap, setsOf, cameTrue, forecast, heatOf, proof, room, suggest, heatAt, journey, roomAt } from '../js/progress.js';
+import { amend, bank, did, reading, recap, setsOf, cameTrue, forecast, heatOf, proof, room, suggest, heatAt, journey, lastGig, roomAt } from '../js/progress.js';
 import { clean, DRAFT, saveDraft, takeDraft } from '../js/store.js';
+import { nudge, quote, QUOTES } from '../js/copy.js';
 import { Session } from '../js/session.js';
 
 const MON = new Date(2026, 11, 28, 9), day = (n, h = 9) => new Date(2026, 11, 28 + n, h);
@@ -270,4 +271,28 @@ test('holds are fixed in seconds', () => {
   assert.deepEqual(setsOf(g, 'plank'), [{ reps: 30, kg: 0 }]);
   const next = amend({ gigs: [g], progress: {} }, g, 'plank', [{ reps: 40, kg: 0 }]).gigs[0];
   assert.deepEqual([next.sets, next.best.plank.reps, next.reps], [[{ id: 'plank', reps: 16, kg: 0, seconds: 40 }], 16, 24]);
+});
+
+test('the last gig is the newest one, counted in calendar days', () => {
+  assert.equal(lastGig([], MON), null);
+  const late = gig(day(1, 23)), early = gig(day(0));
+  assert.deepEqual(lastGig([late, early], day(2, 1)), { date: late.date, days: 1, legs: true }); // two hours later, but it was yesterday
+  assert.equal(lastGig([early, late], day(3)).days, 2);
+  assert.equal(lastGig([late], day(0)).days, 0); // a phone with its clock wrong never says "-1 days"
+  assert.equal(lastGig([gig(day(0), 8, { moves: ['bagcurl', 'gone'] })], day(1)).legs, false);
+});
+
+test('the nudge never shoves, and only asks about sore legs after leg work', () => {
+  for (let days = 0; days < 60; days++) for (const legs of [true, false]) {
+    const line = nudge({ days, legs });
+    assert.ok(line);
+    assert.doesNotMatch(line, /lazy|should|must|missed|excuse|\[|\{/i);
+    assert.equal(/sore/.test(line), legs && days >= 1 && days <= 3, `${days} ${legs}`);
+  }
+});
+
+test('one quote all day, a new one tomorrow, and no swearing near small ears', () => {
+  assert.equal(quote(day(0, 0)), quote(day(0, 23)));
+  assert.equal(new Set(QUOTES.map((_, i) => quote(day(i)))).size, QUOTES.length);
+  for (let i = 0; i < QUOTES.length; i++) assert.doesNotMatch(quote(day(i), true), /shit|bloody|fuck|[[\]{|]/i);
 });

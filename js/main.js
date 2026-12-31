@@ -1,6 +1,6 @@
 import { AREAS, byId } from './moves.js';
 import { makePlan, swapFor, toppedUp, SWITCH_BARS } from './plan.js';
-import { amend, bank, cameTrue, forecast, heatAt, holdSeconds, journey, proof, reading, recap, room, roomAt, setsOf, suggest } from './progress.js';
+import { amend, bank, cameTrue, forecast, heatAt, holdSeconds, journey, lastGig, proof, reading, recap, room, roomAt, setsOf, suggest } from './progress.js';
 import { BAND, Clock, Roadie, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
@@ -215,6 +215,16 @@ function whatYouDid(r, open) {
   const list = recap(r).map(({ id, text }) => `<li><div><b>${esc(nameIn(r, id))}</b>${text ? `<span>${esc(text)}</span>` : ''}</div>${text ? `<button data-fix="${id}" aria-label="Edit ${esc(nameIn(r, id))}">Edit</button>` : ''}</li>`).join('');
   return list && `<details data-gig="${gigId(r)}"${open ? ' open' : ''}><summary>What you did</summary><ul>${list}</ul></details>`;
 }
+/** What changes with the date: the quote, when you last played, and a gentle word about it. */
+function renderToday() {
+  $('quote').textContent = copy.quote(new Date(), state.prefs.place === 'girls');
+  const last = lastGig(state.gigs);
+  $('last').hidden = !last;
+  if (!last) return;
+  const ago = last.days === 0 ? 'today' : last.days === 1 ? 'yesterday' : `${last.days} days ago`;
+  const date = new Date(last.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  $('last').innerHTML = `<b>Last gig: ${ago}${last.days ? ` (${esc(date)})` : ''}</b><span>${esc(copy.nudge(last))}</span>`;
+}
 function renderShelf() {
   const n = state.gigs.length, { soldOut, name } = room(state.gigs);
   $('shelfbtn').textContent = n ? `Records (${n})` : 'Records';
@@ -232,7 +242,7 @@ function renderSettings() {
   $('little').value = state.names.little;
   $('backup').value = JSON.stringify(state);
 }
-function renderHome() { newPlan(); renderPicks(); renderList(); renderHeat(); renderShelf(); renderSettings(); }
+function renderHome() { newPlan(); renderToday(); renderPicks(); renderList(); renderHeat(); renderShelf(); renderSettings(); }
 const keep = () => { save(state); copy.configure(state); $('backup').value = JSON.stringify(state); syncSoon(); };
 
 $('picks').addEventListener('submit', (e) => e.preventDefault());
@@ -240,7 +250,7 @@ $('picks').addEventListener('change', ({ target: { name, value, checked } }) => 
   if (name === 'knee') knee = +value;
   else if (name === 'focus') pickFocus(value, checked);
   else state.prefs[name] = name === 'minutes' ? +value : value;
-  keep(); newPlan(); renderPicks(); renderList(); renderHeat();
+  keep(); newPlan(); renderPicks(); renderList(); renderHeat(); renderToday();
   $(`${name}-${value}`)?.focus();
 });
 $('shuffle').onclick = () => { newPlan(); renderList(); };
@@ -252,7 +262,7 @@ $('list').onclick = (e) => {
   renderList();
   $('list').querySelector(`[data-swap="${i}"]`)?.focus();
 };
-for (const id of ['voice', 'mild']) $(id).onchange = (e) => { state[id] = e.target.checked; keep(); renderHeat(); };
+for (const id of ['voice', 'mild']) $(id).onchange = (e) => { state[id] = e.target.checked; keep(); renderHeat(); renderToday(); };
 for (const id of ['big', 'little']) $(id).onchange = (e) => { state.names[id] = e.target.value.trim() || { big: 'Big One', little: 'Little One' }[id]; e.target.value = state.names[id]; keep(); };
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('backup').value); $('settingsnote').textContent = 'Copied.'; } catch { $('backup').select(); $('settingsnote').textContent = 'Couldn\'t copy by itself. The text is selected, copy it by hand.'; }
@@ -808,7 +818,7 @@ const account = new Account({
 let timer;
 function syncSoon() { clearTimeout(timer); timer = setTimeout(() => account.sync(), 1500); }
 addEventListener('online', () => account.sync());
-document.addEventListener('visibilitychange', () => { if (!document.hidden) account.sync(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderToday(); account.sync(); } }); // a phone keeps the app open for days
 
 let asking = false; // logging in again on a phone that is already yours
 const LOGIN = {
