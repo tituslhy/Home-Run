@@ -1,6 +1,8 @@
 // Web Push without a message inside: the phone picks the words itself (see sw.js), so nothing about
 // anyone's workouts goes through Apple or Google. That also means there is nothing to encrypt.
-const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+import { Buffer } from 'node:buffer';
+
+const b64 = (bytes) => Buffer.from(bytes).toString('base64url');
 const text = (s) => new TextEncoder().encode(s);
 const CURVE = { name: 'ECDSA', namedCurve: 'P-256' };
 
@@ -24,7 +26,8 @@ export async function send(endpoint, keys, contact, post = fetch) {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10_000),
       headers: { Authorization: await signed(endpoint, keys, contact), TTL: '14400', Urgency: 'normal', Topic: 'nudge' }, // four hours late is too late
     });
-    return ok ? 'sent' : status === 404 || status === 410 ? 'gone' : 'refused';
+    if (ok) return 'sent';
+    return status === 404 || status === 410 ? 'gone' : 'refused';
   } catch { return 'unsure'; }
 }
 

@@ -118,6 +118,7 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 .settings{background:var(--plum);color:var(--white)}
 .settings .in{display:grid;gap:12px}
 .row[hidden]{display:none}
+#nudgenote{display:block}
 .row select{color:var(--white);font:inherit}
 .row{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:46px;font-weight:600}
 .row input:not([type=checkbox]),.row select,textarea{background:var(--ink);border:2.5px solid #a77bbd;border-radius:10px;padding:9px 12px;width:150px;font-size:16px}

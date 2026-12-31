@@ -870,7 +870,7 @@ $('signout').onclick = async () => {
 $('erase').onclick = async () => {
   if (!confirm('Delete your account and every record in it, for good? This cannot be undone.')) return;
   const result = await account.deleteAccount();
-  if (result === 'ok') { nudges.drop(); $('settings').close(); }
+  if (result === 'ok') { await nudges.drop(); $('settings').close(); }
   else $('settingsnote').textContent = result === 'signin' ? 'Log in again first, then delete.' : result === 'offline' ? 'No signal, so nothing was deleted.' : 'That didn\'t work, so nothing was deleted. Try again later.';
 };
 

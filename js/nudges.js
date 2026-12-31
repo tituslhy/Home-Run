@@ -1,7 +1,7 @@
 // Phone notifications: a nudge at most once a week, after a few quiet days. The sending happens in supabase/functions/nudge.
 const KEY = 'BBjA2bJJyY-JZ0xBtsVf3QGRWS1LCuNiAoONUh5Zf0_s4qgypzycrH2E3WMITgHgkky3-fNatddV9ODaxJj_iHo'; // meant to be public: it only lets the phone recognise our sender
 const TABLE = 'nudges';
-const isOffline = (e) => /fetch|network|load failed/i.test(e?.message ?? '');
+const why = (e) => (/fetch|network|load failed/i.test(e?.message ?? '') ? 'offline' : 'error');
 
 export class Nudges {
   constructor({ client, browser = globalThis }) { Object.assign(this, { client, browser }); }
@@ -34,17 +34,17 @@ export class Nudges {
       const phone = await this.browser.navigator.serviceWorker.ready;
       const { endpoint } = await phone.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: KEY });
       const { error } = await this.client.from(TABLE).upsert({ user_id, endpoint, hour, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { onConflict: 'user_id' });
-      if (error) { await this.drop(); return isOffline(error) ? 'offline' : 'error'; }
+      if (error) { await this.drop(); return why(error); }
       await phone.showNotification('Dad Band', { body: 'Nudges are on. They look like this.', icon: 'icons/icon-192.png', tag: 'nudge' }).catch(() => {});
       return 'ok';
-    } catch (e) { return isOffline(e) ? 'offline' : 'error'; }
+    } catch (e) { return why(e); }
   }
   async setHour(hour) {
     try {
       const sub = await this.#here();
       const { error } = await this.client.from(TABLE).update({ hour, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }).eq('endpoint', sub?.endpoint ?? '');
-      return error ? (isOffline(error) ? 'offline' : 'error') : 'ok';
-    } catch (e) { return isOffline(e) ? 'offline' : 'error'; }
+      return error ? why(error) : 'ok';
+    } catch (e) { return why(e); }
   }
   /** Off works with no signal too: this phone stops listening, and the sender forgets an address nobody answers. */
   async off() {
