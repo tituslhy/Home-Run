@@ -153,3 +153,13 @@ test('an overlap of the same kind is asked about, and touching ends are not an o
   const done = log({}), reply = outingReply(done, [done.gig], SG);
   assert.deepEqual([reply.status, reply.degrees_added, reply.room.degrees], ['saved', 6.25, 26.3]);
 });
+
+test('the connector reads sparse ratings by move and keeps the old best of a different move', () => {
+  const record = gig('2026-12-30', { moves: ['bridge', 'plank'], feels: ['good'], ratings: { plank: 'good' },
+    best: { bridge: { reps: 10, kg: 0 }, plank: { reps: 12, kg: 0 } }, sets: [{ id: 'plank', reps: 12, kg: 0 }] });
+  const { workouts: [w] } = getWorkouts([record], {}, when);
+  assert.equal(w.moves[1].felt, 'good');
+  assert.ok(!('felt' in w.moves[0]));
+  assert.ok(!('felt_but_not_known_for_which_move' in w));
+  assert.deepEqual(w.moves[0].best_set_only, { reps: 10 });
+});

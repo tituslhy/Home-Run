@@ -162,13 +162,13 @@ export function amend(state, gig, id, list, now = new Date().toISOString()) {
   const m = byId[id], was = setsOf(gig, id), real = itsSets(gig, id), old = real.length ? real : [gig.best[id]];
   if (!list.length) return state;
   const fixed = [];
-  for (const [i, { reps, kg, source = i }] of list.entries()) {
+  for (const [i, { reps, kg, source = i, copyOf }] of list.entries()) {
     const next = { ...old[source], id, kg };
     if (reps !== was[source]?.reps) {
       if (m.hold) {
-        // A new row copies the last hold's bars. Its displayed seconds may have been rounded.
-        const last = fixed.at(-1);
-        next.reps = !old[source] && last && shownReps(id, last, gig.bpm) === reps ? last.reps : Math.max(1, Math.round((reps * gig.bpm) / 240));
+        // Copy the original bar count even if the source row has since changed.
+        const copy = !old[source] && (old[copyOf] ?? fixed.at(-1));
+        next.reps = copy && shownReps(id, copy, gig.bpm) === reps ? copy.reps : Math.max(1, Math.round((reps * gig.bpm) / 240));
         next.seconds = reps;
       } else next.reps = reps;
     }
@@ -192,57 +192,7 @@ export function amend(state, gig, id, list, now = new Date().toISOString()) {
     next.sets = [...(Array.isArray(gig.sets) ? gig.sets : []), ...fixed];
   }
   const out = { ...state, gigs: state.gigs.map((g) => (g === gig ? next : g)) };
-  // Next time's numbers move along by as much, so "easy" or "brutal" still counts. A newer gig with this move knows better.
-  if (state.gigs.some((g) => {
-    if (g === gig || Date.parse(g.date) <= Date.parse(gig.date) || !g.moves.includes(id)) return false;
-    // A later partial set alone never set a target. Older records may only have a move name or best.
-    return !itsSets(g, id).length || did(g.sets, id);
-  })) return out;
-  const from = real.length ? did(gig.sets, id) : gig.best[id], to = did(fixed, id);
-  if (!from && !to) return out;
-  if (!from) {
-    // An interrupted set never supplied a target. Keep the prior one for undo.
-    fixed[0].priorTarget = state.progress[id] ?? null;
-    out.progress = { ...state.progress, [id]: target(m, { [id]: to }) };
-    return out;
-  }
-  if (!to) {
-    const prior = fixed[0].priorTarget;
-    delete fixed[0].priorTarget;
-    out.progress = { ...state.progress };
-    delete out.progress[id];
-    if (prior) out.progress[id] = prior;
-    else if (prior === undefined) { // originally a complete set followed by an interrupted one
-      const earlier = state.gigs.filter((g) => Date.parse(g.date) < Date.parse(gig.date) && g.moves.includes(id));
-      for (const g of earlier.sort((a, b) => Date.parse(b.date) - Date.parse(a.date))) {
-        const set = itsSets(g, id).length ? did(g.sets, id) : g.best?.[id];
-        if (!set) continue;
-        out.progress[id] = target(m, { [id]: set });
-        if (g.feels?.length === g.moves.length) out.progress = adapt(m, out.progress, g.feels[g.moves.indexOf(id)]);
-        break;
-      }
-    }
-    return out;
-  }
-  if (from.reps === to.reps && (from.kg || 0) === to.kg) return out;
-  const p = target(m, state.progress), before = target(m, { [id]: from }), after = target(m, { [id]: to });
-  // A combined set may have hit the cap and even triggered a weight increase.
-  // Unrated moves were left out of the ratings array. With gaps, only replay a
-  // rating if it explains a change from the original single-set target.
-  const ratings = Array.isArray(gig.feels) ? gig.feels : [];
-  const allRated = ratings.length === gig.moves.length;
-  const candidates = allRated ? [ratings[gig.moves.indexOf(id)]] : ratings;
-  const changed = p.reps !== before.reps || p.kg !== before.kg;
-  const feel = (allRated || changed) && candidates.find((f) => {
-    const planned = adapt(m, { [id]: from }, f)[id];
-    return planned.reps === p.reps && planned.kg === p.kg;
-  });
-  if (!state.progress[id]) out.progress = { ...state.progress, [id]: after };
-  else if (feel) out.progress = adapt(m, { ...state.progress, [id]: to }, feel);
-  else {
-    const shift = (k) => Math.round((p[k] + after[k] - before[k]) * 100) / 100;
-    out.progress = { ...state.progress, [id]: { reps: Math.max(1, shift('reps')), kg: m.kg ? Math.max(0.5, shift('kg')) : 0 } };
-  }
+  out.progress = correctedTargets(state.progress, out.gigs, [id]);
   return out;
 }
 
@@ -274,12 +224,49 @@ export function reading(text, { min = 0, max, whole = false }) {
   return n >= min && n <= max ? n : null;
 }
 
-/** Adds a gig to your records. The next targets start from what you did, and how it felt nudges them. */
+/** Older records omit unrated moves from feels. Only a full list has reliable positions. */
+export function ratingsOf(g) {
+  if (g.ratings && typeof g.ratings === 'object' && !Array.isArray(g.ratings)) return g.ratings;
+  if (!Array.isArray(g.feels) || g.feels.length !== g.moves.length) return null;
+  return Object.fromEntries(g.moves.map((id, i) => [id, g.feels[i]]));
+}
+
+/** Use the same single-set and effort rules for a new workout and a corrected one. */
+function nextTarget(g, id) {
+  const move = byId[id];
+  if (!move?.reps) return null;
+  const logged = Array.isArray(g.sets) && g.sets.some((s) => s?.id === id);
+  const set = logged ? did(g.sets, id) : g.best?.[id];
+  if (!kept(id, set) || set.open) return null;
+  const feel = ratingsOf(g)?.[id], progress = { [id]: set };
+  return feel ? adapt(move, progress, feel)[id] : target(move, progress);
+}
+
+/** Corrections and profile targets can arrive separately. Use the winning history for edited moves. */
+export function correctedTargets(progress, gigs, ids = gigs.filter((g) => g.edited).flatMap((g) => g.moves)) {
+  if (!ids.length) return progress;
+  const remaining = new Set(ids), result = { ...progress };
+  const history = [...gigs].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  for (const g of history) {
+    for (const id of g.moves) {
+      if (!remaining.has(id)) continue;
+      const planned = nextTarget(g, id);
+      if (!planned) continue;
+      result[id] = planned;
+      remaining.delete(id);
+    }
+    if (!remaining.size) break;
+  }
+  for (const id of remaining) delete result[id];
+  return result;
+}
+
+/** Adds a gig to your records, keeping the compact feels list for older readers. */
 export function bank(state, { record, feels }) {
+  if (feels && Object.keys(feels).length) record.ratings = Object.fromEntries(record.moves.filter((id) => feels[id]).map((id) => [id, feels[id]]));
   for (const id of record.moves) {
-    if (!byId[id]?.reps) continue;
-    const real = did(record.sets, id), now = real ? { ...state.progress, [id]: real } : state.progress;
-    state.progress = feels[id] ? adapt(byId[id], now, feels[id]) : { ...now, [id]: target(byId[id], now) };
+    const planned = nextTarget(record, id);
+    if (planned) state.progress = { ...state.progress, [id]: planned };
   }
   state.gigs.push(record);
 }

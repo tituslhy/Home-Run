@@ -1,6 +1,6 @@
 import { AREAS, byId } from './moves.js';
 import { makePlan, swapFor, toppedUp, SWITCH_BARS } from './plan.js';
-import { amend, bank, cameTrue, forecast, heatAt, heatOf, holdSeconds, journey, lastGig, proof, reading, recap, room, roomAt, itsSets, setsOf, suggest } from './progress.js';
+import { amend, bank, correctedTargets, cameTrue, forecast, heatAt, heatOf, holdSeconds, journey, lastGig, proof, reading, recap, room, roomAt, itsSets, setsOf, suggest } from './progress.js';
 import { BAND, Clock, Roadie, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
@@ -282,8 +282,8 @@ $('restore').onclick = () => {
   let next;
   try { next = JSON.parse($('backup').value); } catch { next = null; }
   if (!next || !Array.isArray(next.gigs)) { $('settingsnote').textContent = 'That doesn\'t look like a Dad Band backup.'; return; }
-  const old = clean(next);
-  state = { ...old, gigs: mergeGigs(state.gigs, old.gigs) }; // adds, never replaces: some gigs here may not be uploaded yet
+  const old = clean(next), gigs = mergeGigs(state.gigs, old.gigs);
+  state = { ...old, gigs, progress: correctedTargets(old.progress, gigs) }; // adds, never replaces: some gigs here may not be uploaded yet
   keep(); renderHome();
   $('settingsnote').textContent = `Restored. ${state.gigs.length} records on the shelf.`;
 };
@@ -371,8 +371,8 @@ function renderFix() {
 $('fixadd').onclick = () => {
   const bad = $('fixsets').querySelector('[aria-invalid=true]');
   if (bad) { bad.focus(); return; }
-  const { reps, kg } = fix.sets.at(-1);
-  fix.sets.push({ reps, kg, source: -1 });
+  const { reps, kg, source, copyOf } = fix.sets.at(-1);
+  fix.sets.push({ reps, kg, source: -1, copyOf: copyOf ?? source });
   renderFix();
   $('fixsets').lastElementChild.scrollIntoView({ block: 'nearest' });
 };
@@ -416,7 +416,9 @@ $('fixform').onsubmit = (e) => {
   const bad = $('fixsets').querySelector('[aria-invalid=true]');
   if (bad) { $('fixnote').textContent = 'That number doesn\'t look right.'; bad.focus(); return; }
   const r = state.gigs.find((g) => gigId(g) === fix.gig), was = r && setsOf(r, fix.id);
-  if (r && !same(was, fix.sets.map(({ reps, kg }) => ({ reps, kg })))) { state = amend(state, r, fix.id, fix.sets); keep(); renderHome(); }
+  // A replacement may have the same numbers as an interrupted set, but it is complete.
+  const changed = fix.sets.some(({ source }, i) => source !== i) || !same(was, fix.sets.map(({ reps, kg }) => ({ reps, kg })));
+  if (r && changed) { state = amend(state, r, fix.id, fix.sets); keep(); renderHome(); }
   $('fix').close();
 };
 

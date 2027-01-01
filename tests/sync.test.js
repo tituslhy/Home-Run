@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { bank, amend } from '../js/progress.js';
 import assert from 'node:assert/strict';
 import { canUse, fromRow, gigId, mergeGigs, mergeProfile, same, toProfile, toRow, waiting } from '../js/sync.js';
 import { clean } from '../js/store.js';
@@ -55,4 +56,21 @@ test('the newest correction wins on every phone, and a guest credit stays on its
   assert.deepEqual(mergeGigs([mine], [fixed])[0], { ...fixed, title: mine.title });
   assert.equal(mergeGigs([{ ...mine, reps: 50, edited: '2027-01-03T00:00:00.000Z' }], [fixed])[0].reps, 50);
   assert.equal(toRow(fixed).details.edited, fixed.edited);
+});
+
+test('a best-only save loads, syncs and stays editable alongside new per-move ratings', () => {
+  const old = gig(1, { moves: ['hinge', 'plank'], best: { hinge: { reps: 8, kg: 8 }, plank: { reps: 12, kg: 0 } }, feels: ['good', 'easy'], reps: 80 });
+  const phone = clean(JSON.parse(JSON.stringify({ v: 2, gigs: [old] })));
+  const record = gig(2, { moves: ['hinge', 'bridge'], sets: [{ id: 'hinge', reps: 8, kg: 8 }, { id: 'bridge', reps: 10, kg: 0 }], feels: ['easy'] });
+  bank(phone, { record, feels: { bridge: 'easy' } });
+  const synced = clean({ v: 2, gigs: JSON.parse(JSON.stringify(phone.gigs.map(toRow))).map(fromRow), progress: phone.progress });
+  assert.deepEqual(synced.gigs[0], old);
+  assert.deepEqual(synced.gigs[1].feels, ['easy']);
+  assert.deepEqual(synced.gigs[1].ratings, { bridge: 'easy' });
+  const edited = amend(synced, synced.gigs[1], 'bridge', [{ reps: 11, kg: 0 }]);
+  assert.deepEqual(edited.progress.bridge, { reps: 13, kg: 0 });
+  assert.equal(edited.progress.hinge.reps, 8);
+  const earlier = amend(edited, edited.gigs[0], 'plank', [{ reps: 35, kg: 0 }, { reps: 35, kg: 0 }]);
+  assert.deepEqual(earlier.progress.plank, { reps: 16, kg: 0 });
+  assert.deepEqual(fromRow(toRow(earlier.gigs[0])).best.hinge, old.best.hinge);
 });

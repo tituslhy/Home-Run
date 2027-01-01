@@ -1,3 +1,4 @@
+import { amend } from '../js/progress.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Account } from '../js/account.js';
@@ -269,4 +270,36 @@ test('a correction the account refuses stays on the phone and tries again', asyn
   assert.deepEqual([p.state.gigs[0].reps, p.account.status().waiting], [99, 1]);
   c.locked = false; await p.account.sync();
   assert.deepEqual([[...c.gigs.a.values()][0].details.reps, p.account.status().waiting], [99, 0]);
+});
+
+test('two offline corrections sync the target of the winning record to both phones and the profile', async () => {
+  const row = { id: 'hinge', reps: 16, kg: 8 };
+  const g = gig(1, { moves: ['hinge'], feels: [], reps: 16, sets: [row], best: { hinge: { reps: 16, kg: 8 } } });
+  const c = cloud(), one = phone(c, { gigs: [g], progress: { hinge: { reps: 14, kg: 8 } } }), two = phone(c);
+  await one.login();
+  await two.login();
+  one.state = amend(one.state, one.state.gigs[0], 'hinge', [{ reps: 8, kg: 8 }, { reps: 8, kg: 8 }], '2027-01-03T00:00:00Z');
+  two.state = amend(two.state, two.state.gigs[0], 'hinge', [{ reps: 11, kg: 8 }], '2027-01-02T00:00:00Z');
+  await one.account.sync();
+  await two.account.sync();
+  assert.equal(two.state.progress.hinge.reps, 8);
+  assert.equal(c.profiles.a.details.progress.hinge.reps, 8);
+  await one.account.sync();
+  assert.deepEqual(one.state.progress, two.state.progress);
+  assert.deepEqual(two.state.gigs[0].sets.map((s) => s.reps), [8, 8]);
+});
+
+test('sync clears a stale target when a correction leaves only interrupted sets', async () => {
+  const row = { id: 'hinge', kg: 8, reps: 8 };
+  const g = gig(1, { moves: ['hinge'], feels: ['easy'], reps: 16, sets: [{ ...row, open: true }, row], best: { hinge: { reps: 8, kg: 8 } } });
+  const c = cloud(), one = phone(c, { gigs: [g], progress: { hinge: { reps: 10, kg: 8 } } }), two = phone(c);
+  await one.login();
+  await two.login();
+  one.state = amend(one.state, one.state.gigs[0], 'hinge', [{ reps: 8, kg: 8 }]);
+  await one.account.sync();
+  two.state.progress.hinge = { reps: 11, kg: 8 }; // stale profile from another device
+  await two.account.sync();
+  assert.equal(two.state.gigs[0].sets[0].open, true);
+  assert.equal(two.state.progress.hinge, undefined);
+  assert.equal(c.profiles.a.details.progress.hinge, undefined);
 });

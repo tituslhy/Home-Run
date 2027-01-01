@@ -1,6 +1,7 @@
 // Talks to Supabase. The phone always has its own copy, so nothing in here can stop a gig.
 import { clean, DRAFT } from './store.js';
 import { canUse, fromRow, gigId, mergeGigs, mergeProfile, same, toProfile, toRow, waiting } from './sync.js';
+import { correctedTargets } from './progress.js';
 
 const URL = 'https://omezwcmiiagkafnuqcjp.supabase.co';
 const PUBLIC_KEY = 'sb_publishable_gKbgLBXcrpSN4zYN-qK2Lw_w-d3u01B'; // meant to be public: the database rules do the guarding
@@ -69,14 +70,17 @@ export class Account {
       const saved = remote;
       if (cleared && remote) { const { forecast, ...rest } = remote; remote = { ...rest, progress: {} }; }
       const before = structuredClone(toProfile(this.getState())); // a copy: a tap changes the original while we wait
+      const theirs = clean({ gigs: rows.flatMap((r) => { try { return [fromRow(r)]; } catch { return []; } }) }).gigs;
       const merged = mergeProfile(this.meta.base, before, remote);
+      const accepted = this.getState().gigs.filter((g) => !g.edited || edits[gigId(g)] === g.edited);
+      merged.progress = correctedTargets(merged.progress, mergeGigs(accepted, theirs));
       if (!same(merged, saved)) must(await this.client.from('profiles').upsert({ user_id: owner, details: merged, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }));
 
       // Nothing below waits, so a gig or a tap that happened meanwhile cannot slip through.
       if (this.meta.owner !== owner) return this.move('idle');
       const now = this.getState();
-      const theirs = clean({ gigs: rows.flatMap((r) => { try { return [fromRow(r)]; } catch { return []; } }) }).gigs;
-      this.setState(clean({ ...now, forecast: undefined, ...mergeProfile(before, toProfile(now), merged), names: now.names, gigs: mergeGigs(now.gigs, theirs) }));
+      const gigs = mergeGigs(now.gigs, theirs), profile = mergeProfile(before, toProfile(now), merged);
+      this.setState(clean({ ...now, forecast: undefined, ...profile, progress: correctedTargets(profile.progress, gigs), names: now.names, gigs }));
       this.note({ sent: there, edits, base: merged });
       return this.move('synced');
     } catch (e) { return this.move(isOffline(e) ? 'offline' : 'error'); }

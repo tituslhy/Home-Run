@@ -289,6 +289,37 @@ const jobs = {
     await snap('turn');
     await until(page, () => /^2\s*of 8, side two/.test(document.getElementById('count').innerText));
   }),
+  corrections: () => phone('corrections', async (page) => {
+    const row = { id: 'hinge', kg: 8, reps: 16 };
+    const old = { date: '2026-12-29T05:00:00.000Z', title: 'Song', seed: 5, bpm: 96, layers: ['drums'], moves: ['hinge'],
+      reps: 16, seconds: 480, minutes: 8, place: 'gym', best: { hinge: { reps: 16, kg: 8 } }, sets: [row], feels: [] };
+    const draft = { ...old, date: '2026-12-30T05:00:00.000Z', seed: 6, reps: 8, sets: [{ ...row, reps: 8, open: true }], best: { hinge: { reps: 8, kg: 8 } } };
+    const backup = { v: 2, gigs: [old, draft], progress: { hinge: { reps: 14, kg: 8 } } };
+    await page.evaluate((v) => localStorage.setItem('dadband.v1', JSON.stringify(v)), backup);
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')));
+    await page.reload();
+    await open(page, 'shelf');
+    await page.locator('#records summary').nth(1).click();
+    await page.locator('[data-fix=hinge]').last().click();
+    await page.locator('#fixsets input').first().fill('8');
+    await page.click('#fixadd');
+    await page.click('#fixform .big');
+    assert.equal((await saved()).progress.hinge.reps, 8);
+    await shut(page, 'shelf');
+    await open(page, 'settings');
+    await page.click('#settings summary');
+    await page.fill('#backup', JSON.stringify(backup));
+    await page.click('#restore');
+    assert.equal((await saved()).progress.hinge.reps, 8);
+    await shut(page, 'settings');
+    await open(page, 'shelf');
+    await page.locator('[data-fix=hinge]').first().click();
+    await page.click('#fixadd');
+    await page.click('[data-set="0"] [data-remove]');
+    await page.click('#fixform .big');
+    const { gigs } = await saved();
+    assert.deepEqual(gigs[1].sets, [{ id: 'hinge', reps: 8, kg: 8 }]);
+  }),
   // a finished gig with a wrong number in it
   fix: () => phone('fix', async (page, snap) => {
     const old = { date: '2026-12-29T05:00:00.000Z', title: 'Car Door Bum Ballad', seed: 5, bpm: 92, layers: ['drums'], moves: ['goblet', 'plank'], reps: 127, seconds: 1740, minutes: 25, place: 'gym', best: { goblet: { reps: 8, kg: 8 }, plank: { reps: 8, kg: 0 } }, feels: [] };
@@ -327,6 +358,18 @@ const jobs = {
     assert.deepEqual([s.gigs[1].sets.map((x) => [x.reps, x.kg]), s.gigs[1].reps], [[[8, 10], [8, 12], [7, 12]], 23]);
     await open(page, 'shelf');
     assert.match(await text(page, 'records'), /8 reps, 10 kg each hand, then 8, 7 reps, 12 kg each hand/);
+
+    await page.locator('#records summary').nth(1).click();
+    await page.click('[aria-label="Edit Plank"]');
+    await page.click('#fixadd');
+    assert.equal(await box(1, 'reps').inputValue(), '20');
+    await box(0, 'reps').fill('25');
+    await page.click('#fixform .big');
+    await page.reload();
+    s = await saved();
+    assert.deepEqual(s.gigs[0].sets.map((x) => x.reps), [10, 8]);
+    assert.equal(s.gigs[0].reps, 137);
+    assert.equal(s.gigs[0].best.goblet.kg, 12.5);
   }),
   // you did something other than what it said
   honest: () => phone('honest', async (page, snap) => {
@@ -395,6 +438,7 @@ const jobs = {
     assert.deepEqual(gigs[0].sets, [{ id: 'hinge', reps: 10, kg: 12.5 }, { id: 'hinge', reps: 8, kg: 12.5 }, { id: 'hinge', reps: 8, kg: 12.5 }]);
     assert.equal(gigs[0].reps, 26);
     assert.deepEqual(gigs[0].feels, ['good']);
+    assert.deepEqual(gigs[0].ratings, { hinge: 'good' });
     assert.deepEqual(progress.hinge, { reps: 11, kg: 12.5 });
   }),
   // iPhones sometimes cut the sound without telling anyone, and the whole show runs on the sound

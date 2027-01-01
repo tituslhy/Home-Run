@@ -2,7 +2,7 @@
 // The server's clock is in UTC, so every day, week and time in here is worked out in the owner's own time zone.
 import { byId } from '../../../js/moves.js';
 import { target } from '../../../js/plan.js';
-import { better, heatOf, holdSeconds, itsSets, measure, room, setsOf } from '../../../js/progress.js';
+import { better, heatOf, holdSeconds, itsSets, measure, ratingsOf, room, setsOf } from '../../../js/progress.js';
 import { isOuting, makeOuting, problem } from '../../../js/outings.js';
 import { clean } from '../../../js/store.js';
 import { fromRow } from '../../../js/sync.js';
@@ -70,11 +70,11 @@ export function workout(g, tz) {
   const { date, time } = local(g.date, tz), base = { date, time, type: typeOf(g), title: String(g.title ?? '') };
   const extras = { ...(g.effort && { effort: g.effort }), ...(g.km > 0 && { km: g.km }), ...(g.family === true && { with_family: true }), ...(g.by === 'claude' && { logged_by_claude: true }) };
   if (isOuting(g)) return { ...base, minutes_actual: minutes(g), ...(g.kind === 'bike' && { areas: ['legs'] }), ...extras };
-  const feels = Array.isArray(g.feels) ? g.feels : [], matched = feels.length === g.moves.length; // the app leaves out the moves nobody rated
+  const ratings = ratingsOf(g), feels = Array.isArray(g.feels) ? g.feels : [];
   return {
     ...base, minutes_planned: Number(g.minutes) || null, minutes_actual: minutes(g), knee: KNEE[g.knee] ?? null,
     areas: [...new Set(g.moves.filter(known).flatMap((id) => byId[id].works))], total_reps: Number(g.reps) || 0,
-    moves: g.moves.map((id, i) => moveOf(g, id, matched && feels[i])), ...(!matched && feels.length && { felt_but_not_known_for_which_move: feels }), ...extras,
+    moves: g.moves.map((id) => moveOf(g, id, ratings?.[id])), ...(!ratings && feels.length && { felt_but_not_known_for_which_move: feels }), ...extras,
   };
 }
 

@@ -153,7 +153,8 @@ test('a tampered backup cannot smuggle anything in through your progress', async
 });
 
 test('a gig is banked the same way whether it finished or got cut off', () => {
-  const state = { gigs: [], progress: {} }, g = gig(MON, 8, { moves: ['bridge', 'plank'], reps: 20 });
+  const state = { gigs: [], progress: {} }, g = gig(MON, 8, { moves: ['bridge', 'plank'], reps: 20,
+    sets: [{ id: 'bridge', reps: 10, kg: 0 }, { id: 'plank', reps: 12, kg: 0 }] });
   bank(state, { record: g, feels: { bridge: 'good' } });
   assert.deepEqual(state.gigs, [g]);
   assert.equal(state.progress.bridge.reps, byId.bridge.reps[0] + 1);
@@ -246,7 +247,7 @@ test('records from before every set was saved show the best one, and older ones 
 });
 
 test('fixing a record changes the sets, the best, the total and what comes next', () => {
-  const g = gig(MON, 15, { reps: 60, moves: ['goblet', 'sidelift'], sets: [{ id: 'goblet', reps: 8, kg: 8 }, { id: 'sidelift', reps: 8, kg: 0 }, { id: 'goblet', reps: 8, kg: 8 }], best: { goblet: { reps: 8, kg: 8 }, sidelift: { reps: 8, kg: 0 } } });
+  const g = gig(MON, 15, { reps: 60, moves: ['goblet', 'sidelift'], feels: ['easy', 'good'], sets: [{ id: 'goblet', reps: 8, kg: 8 }, { id: 'sidelift', reps: 8, kg: 0 }, { id: 'goblet', reps: 8, kg: 8 }], best: { goblet: { reps: 8, kg: 8 }, sidelift: { reps: 8, kg: 0 } } });
   const state = { gigs: [g], progress: { goblet: { reps: 10, kg: 8 } } }, before = structuredClone(state);
   const next = amend(state, g, 'goblet', [{ reps: 8, kg: 12.5 }, { reps: 6, kg: 12.5 }], '2026-12-30T00:00:00.000Z');
   assert.deepEqual(state, before); // a sync may be reading the original
@@ -257,11 +258,11 @@ test('fixing a record changes the sets, the best, the total and what comes next'
 });
 
 test('a gig that only kept its best set can be fixed too, and an old gig leaves the next one alone', () => {
-  const old = gig(MON, 25, { reps: 127, moves: ['goblet'], best: { goblet: { reps: 8, kg: 8 } } }), state = { gigs: [old], progress: { goblet: { reps: 8, kg: 7 } } };
+  const old = gig(MON, 25, { reps: 127, moves: ['goblet'], feels: ['brutal'], best: { goblet: { reps: 8, kg: 8 } } }), state = { gigs: [old], progress: { goblet: { reps: 8, kg: 7 } } };
   assert.deepEqual(setsOf(old, 'goblet'), [{ reps: 8, kg: 8 }]);
   const next = amend(state, old, 'goblet', [{ reps: 8, kg: 12.5 }]);
   assert.deepEqual([next.gigs[0].best.goblet, next.gigs[0].reps, next.gigs[0].sets, next.progress.goblet], [{ reps: 8, kg: 12.5 }, 127, undefined, { reps: 8, kg: 11.5 }]);
-  const later = { ...state, gigs: [old, gig(day(2), 8, { moves: ['goblet'] })] };
+  const later = { ...state, gigs: [old, gig(day(2), 8, { moves: ['goblet'], best: { goblet: { reps: 8, kg: 7 } } })] };
   assert.deepEqual(amend(later, old, 'goblet', [{ reps: 8, kg: 12.5 }]).progress, state.progress);
   assert.deepEqual(setsOf(gig(MON), 'bridge'), []); // nothing was kept, so nothing to fix
 });
@@ -299,7 +300,7 @@ test('one quote all day, a new one tomorrow, and no swearing near small ears', (
 
 test('an extra set counts toward volume but never doubles the target, and can be undone', () => {
   const row = { id: 'dbrow', reps: 8, kg: 12.5 };
-  const g = gig(MON, 8, { moves: ['dbrow', 'bridge'], reps: 40, sets: [row, { ...row }, { id: 'bridge', reps: 8, kg: 0 }] });
+  const g = gig(MON, 8, { moves: ['dbrow', 'bridge'], feels: ['good', 'easy'], reps: 40, sets: [row, { ...row }, { id: 'bridge', reps: 8, kg: 0 }] });
   const state = { gigs: [g], progress: { dbrow: { reps: 9, kg: 12.5 } } };
   const next = amend(state, g, 'dbrow', [...setsOf(g, 'dbrow'), { reps: 8, kg: 12.5 }]);
   assert.deepEqual(next.gigs[0].sets.map((s) => s.id), ['dbrow', 'dbrow', 'dbrow', 'bridge']);
@@ -352,7 +353,8 @@ test('a capped bodyweight move does not inherit the next move’s easy rating', 
 test('adding and removing the only complete set of an interrupted move restores the prior target', () => {
   const partial = { id: 'hinge', reps: 3, kg: 8, open: true };
   const g = gig(MON, 8, { moves: ['hinge'], reps: 3, sets: [partial], best: { hinge: { reps: 3, kg: 8 } } });
-  const state = { gigs: [g], progress: { hinge: { reps: 9, kg: 8 } } };
+  const prior = gig(day(-1), 8, { moves: ['hinge'], best: { hinge: { reps: 9, kg: 8 } } });
+  const state = { gigs: [g, prior], progress: { hinge: { reps: 9, kg: 8 } } };
   const next = amend(state, g, 'hinge', [...setsOf(g, 'hinge'), { reps: 11, kg: 10 }]);
   assert.deepEqual(next.progress.hinge, { reps: 11, kg: 10 });
   assert.equal(next.gigs[0].sets[0].open, true);
@@ -385,4 +387,74 @@ test('a later interrupted set leaves the last completed workout in charge of the
     const saved = { gigs: [g, later], progress: { hinge: { reps: 10, kg: 8 } } };
     assert.deepEqual(amend(saved, g, 'hinge', split).progress, saved.progress);
   }
+});
+
+for (const id of ['hinge', 'dbrow', 'plank', 'carry']) {
+  const m = byId[id], kg = m.kg || 0;
+  for (const [edit, before, after] of [
+    ['split', [16], [8, 8]],
+    ['add', [8], [8, 11]],
+    ['remove', [8, 11], [8]],
+    ['change', [10, 8], [7, 8]],
+  ]) for (const later of ['completed', 'interrupted', 'none']) {
+    test(`${id}: ${edit} gives the same target as logging it correctly with ${later} later`, () => {
+      const row = (reps) => ({ id, kg, reps, ...(m.hold && { seconds: reps * 2.5 }) });
+      function log(first) {
+        const state = { gigs: [], progress: {} };
+        const record = gig(MON, 8, { bpm: 96, moves: [id], sets: first.map(row), feels: ['good'] });
+        bank(state, { record, feels: { [id]: 'good' } });
+        if (later !== 'none') {
+          const set = later === 'completed' ? row(11) : { ...row(3), open: true };
+          bank(state, { record: gig(day(1), 8, { bpm: 96, moves: [id], sets: [set], feels: ['easy'] }), feels: { [id]: 'easy' } });
+        }
+        return state;
+      }
+      const state = log(before), expected = log(after);
+      const edits = after.map((n) => ({ reps: m.hold ? n * 2.5 : n, kg }));
+      const corrected = amend(state, state.gigs[0], id, edits);
+      assert.deepEqual(corrected.progress[id], expected.progress[id]);
+      assert.deepEqual(corrected.progress[id], { reps: Math.min(m.reps[1], later === 'completed' ? 13 : Math.max(...after) + 1), kg });
+    });
+  }
+}
+
+test('removing a later extra uses the corrected earlier set even after reload', () => {
+  const set = { id: 'hinge', kg: 8, reps: 16 };
+  const g = gig(MON, 8, { moves: ['hinge'], sets: [set], reps: 16 });
+  const cut = gig(day(1), 8, { moves: ['hinge'], sets: [{ ...set, reps: 3, open: true }], reps: 3 });
+  const state = { gigs: [g, cut], progress: { hinge: { reps: 14, kg: 8 } } };
+  const extra = amend(state, cut, 'hinge', [...setsOf(cut, 'hinge'), { reps: 10, kg: 8 }]);
+  const split = amend(extra, g, 'hinge', [{ reps: 8, kg: 8 }, { reps: 8, kg: 8 }]);
+  assert.equal(split.progress.hinge.reps, 10);
+  const saved = JSON.parse(JSON.stringify(split));
+  const back = amend(saved, saved.gigs[1], 'hinge', setsOf(cut, 'hinge'));
+  assert.deepEqual(back.progress.hinge, { reps: 8, kg: 8 });
+});
+
+test('old ratings with gaps are never guessed from the previous target', () => {
+  const g = gig(MON, 8, { moves: ['bridge', 'hinge', 'plank'], sets: [{ id: 'hinge', reps: 16, kg: 8 }], feels: ['good', 'easy'] });
+  const state = { gigs: [g], progress: { hinge: { reps: 8, kg: 9 } } };
+  const corrected = amend(state, g, 'hinge', [{ reps: 8, kg: 8 }, { reps: 8, kg: 8 }]);
+  assert.deepEqual(corrected.progress.hinge, { reps: 8, kg: 8 });
+});
+
+test('a rating on a partial set cannot change the target even on the first workout', () => {
+  const state = { gigs: [], progress: {} };
+  const record = gig(MON, 8, { moves: ['hinge'], sets: [{ id: 'hinge', reps: 3, kg: 10, open: true }] });
+  bank(state, { record, feels: { hinge: 'easy' } });
+  assert.deepEqual(state.progress, {});
+});
+
+test('correcting history with no completed sets left clears the obsolete target', () => {
+  const g = gig(MON, 8, { moves: ['hinge'], sets: [{ id: 'hinge', reps: 11, kg: 10 }, { id: 'hinge', reps: 3, kg: 10, open: true }] });
+  const state = { gigs: [g], progress: { hinge: { reps: 11, kg: 10 } } };
+  const corrected = amend(state, g, 'hinge', [{ reps: 3, kg: 10, source: 1 }]);
+  assert.deepEqual(corrected.progress, {});
+});
+
+test('an untouched copy keeps the actual duration when the original carry is shortened', () => {
+  const g = gig(MON, 8, { bpm: 96, reps: 13, moves: ['carry'], sets: [{ id: 'carry', reps: 13, kg: 10 }] });
+  const next = amend({ gigs: [g], progress: {} }, g, 'carry', [{ reps: 25, kg: 10 }, { reps: 35, kg: 10, source: -1, copyOf: 0 }]);
+  assert.deepEqual(next.gigs[0].sets.map((s) => s.reps), [10, 13]);
+  assert.deepEqual([next.gigs[0].reps, next.gigs[0].best.carry.reps, next.progress.carry.reps], [23, 13, 13]);
 });
