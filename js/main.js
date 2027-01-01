@@ -1,6 +1,6 @@
 import { AREAS, byId } from './moves.js';
 import { makePlan, swapFor, toppedUp, SWITCH_BARS } from './plan.js';
-import { amend, bank, cameTrue, forecast, heatAt, heatOf, holdSeconds, journey, lastGig, proof, reading, recap, room, roomAt, setsOf, suggest } from './progress.js';
+import { amend, bank, cameTrue, forecast, heatAt, heatOf, holdSeconds, journey, lastGig, proof, reading, recap, room, roomAt, itsSets, setsOf, suggest } from './progress.js';
 import { BAND, Clock, Roadie, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
@@ -9,7 +9,7 @@ import { breath } from './poses.js';
 import { Coach } from './coach.js';
 import { cover } from './cover.js';
 import * as copy from './copy.js';
-import { clean, dropDraft, load, save, saveDraft, takeDraft } from './store.js';
+import { restoreBackup, dropDraft, load, save, saveDraft, takeDraft } from './store.js';
 import { Account, connect } from './account.js';
 import { Nudges } from './nudges.js';
 import { ADDRESS, Claude } from './claude.js';
@@ -282,8 +282,7 @@ $('restore').onclick = () => {
   let next;
   try { next = JSON.parse($('backup').value); } catch { next = null; }
   if (!next || !Array.isArray(next.gigs)) { $('settingsnote').textContent = 'That doesn\'t look like a Dad Band backup.'; return; }
-  const old = clean(next);
-  state = { ...old, gigs: mergeGigs(state.gigs, old.gigs) }; // adds, never replaces: some gigs here may not be uploaded yet
+  state = restoreBackup(state, next); // adds, never replaces: some gigs here may not be uploaded yet
   keep(); renderHome();
   $('settingsnote').textContent = `Restored. ${state.gigs.length} records on the shelf.`;
 };
@@ -350,16 +349,48 @@ $('records').onclick = async (e) => {
 let fix = null;
 const FIX = { reps: 'didreps', kg: 'didkg' };
 function openFix(r, id) {
-  const m = byId[id], sets = setsOf(r, id);
-  fix = { gig: gigId(r), id, sets };
+  const sets = setsOf(r, id), saved = itsSets(r, id);
+  fix = { gig: gigId(r), id, sets: sets.map((s, source) => ({ ...s, source })), bestOnly: !saved.length || saved[0].bestOnly };
   $('fix-title').textContent = nameIn(r, id);
-  $('fixnote').textContent = r.sets?.length ? (m.kg && sets.length > 1 ? 'A new weight carries on to the sets after it.' : '') : 'This gig only kept your best set.';
-  const step = (key, unit) => `<div class="step" data-key="${key}"><button type="button" data-by="-1" aria-label="Less">&minus;</button><label><input inputmode="${key === 'kg' ? 'decimal' : 'numeric'}" autocomplete="off" enterkeyhint="done"><span>${unit}</span></label><button type="button" data-by="1" aria-label="More">+</button></div>`;
-  $('fixsets').innerHTML = sets.map((_, i) => `<li data-set="${i}"><b>${r.sets?.length ? `Set ${i + 1}` : 'Best set'}</b><div class="did">${step('reps', m.hold ? 'seconds' : m.sides ? 'reps a side' : 'reps')}${m.kg ? step('kg', m.pair ? 'kg a hand' : 'kg') : ''}</div></li>`).join('');
-  showFix();
+  renderFix();
   $('fix').showModal();
   $('fix').scrollTop = 0;
 }
+function repUnit(m) {
+  if (m.hold) return 'seconds';
+  return m.sides ? 'reps a side' : 'reps';
+}
+function renderFix() {
+  const { sets, bestOnly } = fix, m = byId[fix.id];
+  const weightNote = m.kg && sets.length > 1 ? 'A new weight carries on to the sets after it.' : '';
+  $('fixnote').textContent = bestOnly ? 'This gig only kept your best set.' : weightNote;
+  const step = (key, unit) => `<div class="step" data-key="${key}"><button type="button" data-by="-1" aria-label="Less">&minus;</button><label><input inputmode="${key === 'kg' ? 'decimal' : 'numeric'}" autocomplete="off" enterkeyhint="done"><span>${unit}</span></label><button type="button" data-by="1" aria-label="More">+</button></div>`;
+  const weightUnit = m.pair ? 'kg a hand' : 'kg';
+  const fields = step('reps', repUnit(m)) + (m.kg ? step('kg', weightUnit) : '');
+  $('fixsets').innerHTML = sets.map((_, i) => {
+    const title = bestOnly && !i ? 'Best set' : `Set ${i + 1}`;
+    const remove = sets.length > 1 && (!bestOnly || i) ? `<button type="button" data-remove aria-label="Remove set ${i + 1}">Remove</button>` : '';
+    return `<li data-set="${i}"><div class="sethead"><b>${title}</b>${remove}</div><div class="did">${fields}</div></li>`;
+  }).join('');
+  showFix();
+}
+const typed = () => { if (document.activeElement.matches('#fixsets input')) document.activeElement.blur(); }; // counts what you were typing: iPhones keep the keyboard up when you tap a button
+// Rebuilding the rows must never discard a typo in a set you are keeping.
+function checkFix(removing) {
+  const bad = [...$('fixsets').querySelectorAll('[aria-invalid=true]')].find((input) => !removing?.contains(input));
+  if (!bad) return true;
+  $('fixnote').textContent = "That number doesn't look right.";
+  bad.focus();
+  return false;
+}
+$('fixadd').onclick = () => {
+  typed();
+  if (!checkFix()) return;
+  const { reps, kg, source, copyOf } = fix.sets.at(-1);
+  fix.sets.push({ reps, kg, source: -1, copyOf: copyOf ?? source });
+  renderFix();
+  $('fixsets').lastElementChild.scrollIntoView({ block: 'nearest' });
+};
 function showFix() {
   for (const step of $('fixsets').querySelectorAll('.step')) {
     const input = step.querySelector('input'), i = +step.closest('li').dataset.set;
@@ -373,15 +404,28 @@ function setFix(step, n) {
   fix.sets[i][key] = n;
   if (key === 'kg') for (let j = i + 1; fix.sets[j]?.kg === was; j++) fix.sets[j].kg = n;
 }
-$('fixsets').addEventListener('focusin', (e) => { if (e.target.matches('input')) makeRoom(e.target); });
+$('fixsets').addEventListener('focusin', (e) => {
+  if (!e.target.matches('input')) return;
+  if (!e.target.hasAttribute('aria-invalid')) makeRoom(e.target);
+});
 $('fixsets').addEventListener('focusout', (e) => {
   if (!e.target.matches('input')) return;
   const step = e.target.closest('.step'), n = reading(e.target.value, bounds(step.dataset.key));
   if (n !== null) setFix(step, n);
-  else if (e.target.value) e.target.setAttribute('aria-invalid', true);
+  if (n === null && e.target.value) e.target.setAttribute('aria-invalid', true);
+  else e.target.removeAttribute('aria-invalid');
   showFix();
 });
 $('fixsets').onclick = (e) => {
+  if (e.target.matches('input[aria-invalid=true]')) { e.target.select(); return; }
+  if (e.target.matches('button')) typed();
+  if (e.target.dataset.remove !== undefined) {
+    const row = e.target.closest('li');
+    if (!checkFix(row)) return;
+    fix.sets.splice(+row.dataset.set, 1);
+    renderFix();
+    return;
+  }
   const by = +e.target.dataset.by, step = e.target.closest('.step');
   if (!by) return;
   const key = step.dataset.key, { min, max } = bounds(key), now = fix.sets[+step.closest('li').dataset.set][key];
@@ -391,11 +435,12 @@ $('fixsets').onclick = (e) => {
 };
 $('fixform').onsubmit = (e) => {
   e.preventDefault();
-  if (document.activeElement.matches('#fixsets input')) document.activeElement.blur(); // counts what you were typing
-  const bad = $('fixsets').querySelector('[aria-invalid=true]');
-  if (bad) { $('fixnote').textContent = 'That number doesn\'t look right.'; bad.focus(); return; }
+  typed();
+  if (!checkFix()) return;
   const r = state.gigs.find((g) => gigId(g) === fix.gig), was = r && setsOf(r, fix.id);
-  if (r && !same(was, fix.sets)) { state = amend(state, r, fix.id, fix.sets); keep(); renderHome(); }
+  // A replacement may have the same numbers as an interrupted set, but it is complete.
+  const changed = fix.sets.some(({ source }, i) => source !== i) || !same(was, fix.sets.map(({ reps, kg }) => ({ reps, kg })));
+  if (r && changed) { state = amend(state, r, fix.id, fix.sets); keep(); renderHome(); }
   $('fix').close();
 };
 
@@ -545,6 +590,7 @@ function onBar(b) { // a new bar has just become audible
     $('next').disabled = false;
     $('next').textContent = { ready: 'I\'m ready', warm: 'Skip warm-up', set: 'Done early', rest: 'Skip rest', cool: 'Skip', done: '' }[s.type];
     const resting = gig.last && (s.type === 'rest' || (s.type === 'ready' && s.item > 0) || s.type === 'cool');
+    $('upnext').hidden = !resting || s.type === 'cool';
     if (!resting) putDown();
     $('feel').hidden = !resting;
     $('show').classList.toggle('resting', !!resting);
@@ -616,9 +662,12 @@ const stepSize = (box, m, now, by) => (box === 'didkg' ? (now < 15 || (by < 0 &&
 const didNow = (box, e, m) => (box === 'didkg' ? e.kg : m.hold ? e.seconds ?? holdSeconds(e.reps, gig.session.plan.bpm) : e.reps);
 function showDid() {
   const e = gig.session.log.at(-1), m = byId[e.id];
-  $('asked').textContent = `${label(m)}: what did you do?`;
+  const number = gig.session.log.filter((s) => s.item === e.item && s.id === e.id).length;
+  $('asked').textContent = `Just done: ${label(m)}, set ${number}`;
+  $('extras').hidden = !gig.session.canAddSet;
+  $('removeset').hidden = !e.extra;
   for (const [box, unit, less, more] of [
-    ['didreps', m.hold ? 'seconds' : m.sides ? 'reps a side' : 'reps', 'Less', 'More'],
+    ['didreps', repUnit(m), 'Less', 'More'],
     ['didkg', m.pair ? 'kg a hand' : 'kg', 'Lighter', 'Heavier'],
   ]) {
     const input = $(box).querySelector('input'), [down, up] = $(box).querySelectorAll('button');
@@ -631,6 +680,17 @@ function showDid() {
   for (const x of $('feel').querySelectorAll('[data-feel]')) x.classList.toggle('on', gig.feels[e.id] === x.dataset.feel);
 }
 const putDown = () => { if ($('feel').contains(document.activeElement)) document.activeElement.blur(); }; // iPhones keep the keyboard up when you tap a button
+for (const button of ['addset', 'removeset']) {
+  $(button).onclick = () => {
+    if (!gig?.session.canAddSet) return;
+    putDown();
+    if (button === 'addset') gig.session.addSet();
+    else gig.session.removeSet();
+    showDid();
+    saveDraft({ record: recordNow(), feels: gig.feels });
+    buzz(12);
+  };
+}
 for (const box of ['didreps', 'didkg']) {
   const input = $(box).querySelector('input'), key = box === 'didkg' ? 'kg' : 'reps';
   const last = () => { const e = gig?.session.log.at(-1); return e && [e, byId[e.id]]; };
@@ -808,7 +868,7 @@ function recordNow() {
   return {
     date: new Date(gig.clock.began).toISOString(), title: gig.title, seed: p.seed, bpm: p.bpm, layers: s.layers.length ? [...s.layers] : ['drums'], moves: done, reps: s.reps,
     seconds: Math.round(gig.clock.seconds()), place: p.place, knee: p.knee,
-    minutes: p.minutes, best: { ...s.best }, sets: s.log.map(({ id, reps, kg, seconds, open }) => ({ id, reps, kg, ...(seconds !== undefined && { seconds }), ...(open && { open }) })), feels: done.map((id) => gig.feels[id]).filter(Boolean),
+    minutes: p.minutes, best: { ...s.best }, sets: s.savedSets, feels: done.map((id) => gig.feels[id]).filter(Boolean),
   };
 }
 function finish() {

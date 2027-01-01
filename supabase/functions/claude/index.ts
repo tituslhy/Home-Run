@@ -60,8 +60,7 @@ function build(who: Who) {
     }),
     annotations: reads,
   }, answer('get_stats', (args, when) => asClaude(who, async (tx) => {
-    const [profile] = await tx`select details from public.profiles where user_id = ${who.owner}`;
-    return getStats(await allGigs(tx, who), profile?.details, args, when);
+    return getStats(await allGigs(tx, who), undefined, args, when);
   })));
 
   if (who.reader) return server; // a key that only reads is never even offered a way to add

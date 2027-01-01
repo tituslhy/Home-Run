@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fromText, getStats, getWorkouts, gigsFrom, instant, keyIn, local, Mistake, outingReply, planOuting, seedFor, zone } from '../supabase/functions/claude/tools.js';
-import { toRow } from '../js/sync.js';
+import { fromRow, toRow } from '../js/sync.js';
+import { amend, setsOf } from '../js/progress.js';
 import { makeOuting } from '../js/outings.js';
 
 const SG = 'Asia/Singapore';
@@ -102,7 +103,7 @@ test('first, best and latest for each move, and the targets for next time', () =
   const at = (date, reps, kg) => gig(date, { place: 'gym', moves: ['hinge'], sets: [{ id: 'hinge', reps, kg }], best: { hinge: { reps, kg } } });
   const s = getStats([at('2026-12-20', 12, 10), at('2026-12-01', 10, 8), at('2026-12-10', 8, 14)], { progress: { hinge: { reps: 9, kg: 14 }, plank: { reps: 12, kg: 0 } } }, {}, when);
   assert.deepEqual(s.moves, [{ name: 'Dumbbell deadlift', workouts: 3, first: { date: '2026-12-01', reps: 10, kg_per_hand: 8 }, best: { date: '2026-12-10', reps: 8, kg_per_hand: 14 }, latest: { date: '2026-12-20', reps: 12, kg_per_hand: 10 } }]);
-  assert.deepEqual(s.right_now.next_targets, [{ name: 'Dumbbell deadlift', reps: 9, kg_per_hand: 14 }, { name: 'Plank', seconds: 30 }]);
+  assert.deepEqual(s.right_now.next_targets, [{ name: 'Dumbbell deadlift', reps: 13, kg_per_hand: 10 }]);
 });
 test('sets nobody kept are called a minimum, and an empty account is not a crash', () => {
   const s = getStats([gig('2026-12-30', { sets: undefined })], {}, {}, when);
@@ -152,4 +153,33 @@ test('an overlap of the same kind is asked about, and touching ends are not an o
   assert.ok(asked.nothing_was_saved && !('degrees_added' in asked));
   const done = log({}), reply = outingReply(done, [done.gig], SG);
   assert.deepEqual([reply.status, reply.degrees_added, reply.room.degrees], ['saved', 6.25, 26.3]);
+});
+
+test('the connector reads sparse ratings by move and keeps the old best of a different move', () => {
+  const record = gig('2026-12-30', { moves: ['bridge', 'plank'], feels: ['good'], ratings: { plank: 'good' },
+    best: { bridge: { reps: 10, kg: 0 }, plank: { reps: 12, kg: 0 } }, sets: [{ id: 'plank', reps: 12, kg: 0 }] });
+  const { workouts: [w] } = getWorkouts([record], {}, when);
+  assert.equal(w.moves[1].felt, 'good');
+  assert.ok(!('felt' in w.moves[0]));
+  assert.ok(!('felt_but_not_known_for_which_move' in w));
+  assert.deepEqual(w.moves[0].best_set_only, { reps: 10 });
+});
+
+test('editing an old workout distinguishes the one known best from actual added sets', () => {
+  const old = gig('2026-12-30', { sets: undefined, reps: 40 });
+  const before = { gigs: [old], progress: {} };
+  const more = amend(before, old, 'bridge', [...setsOf(old, 'bridge'), { reps: 12, kg: 0 }]);
+  const back = amend(more, more.gigs[0], 'bridge', setsOf(old, 'bridge'));
+  for (const [state, count] of [[more, 1], [back, 0]]) {
+    const saved = fromRow(JSON.parse(JSON.stringify(toRow(state.gigs[0]))));
+    const { workouts: [w], notes } = getWorkouts([saved], {}, when);
+    const stats = getStats([saved], {}, {}, when);
+    assert.deepEqual(w.moves[0].best_set_only, { reps: 10 });
+    assert.deepEqual(w.moves[0].sets ?? [], count ? [{ reps: 12 }] : []);
+    assert.match(notes.join(), /nobody knows how many/);
+    assert.equal(stats.sets_by_area.legs.as_main_area, count);
+    assert.match(stats.sets_are_a_minimum, /^1 older/);
+    assert.equal(stats.total_reps, count ? 52 : 40);
+    assert.equal(stats.moves[0].best.reps, count ? 12 : 10);
+  }
 });

@@ -289,6 +289,37 @@ const jobs = {
     await snap('turn');
     await until(page, () => /^2\s*of 8, side two/.test(document.getElementById('count').innerText));
   }),
+  corrections: () => phone('corrections', async (page) => {
+    const row = { id: 'hinge', kg: 8, reps: 16 };
+    const old = { date: '2026-12-29T05:00:00.000Z', title: 'Song', seed: 5, bpm: 96, layers: ['drums'], moves: ['hinge'],
+      reps: 16, seconds: 480, minutes: 8, place: 'gym', best: { hinge: { reps: 16, kg: 8 } }, sets: [row], feels: [] };
+    const draft = { ...old, date: '2026-12-30T05:00:00.000Z', seed: 6, reps: 8, sets: [{ ...row, reps: 8, open: true }], best: { hinge: { reps: 8, kg: 8 } } };
+    const backup = { v: 2, gigs: [old, draft], progress: { hinge: { reps: 14, kg: 8 } } };
+    await page.evaluate((v) => localStorage.setItem('dadband.v1', JSON.stringify(v)), backup);
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')));
+    await page.reload();
+    await open(page, 'shelf');
+    await page.locator('#records summary').nth(1).click();
+    await page.locator('[data-fix=hinge]').last().click();
+    await page.locator('#fixsets input').first().fill('8');
+    await page.click('#fixadd');
+    await page.click('#fixform .big');
+    assert.equal((await saved()).progress.hinge.reps, 8);
+    await shut(page, 'shelf');
+    await open(page, 'settings');
+    await page.click('#settings summary');
+    await page.fill('#backup', JSON.stringify(backup));
+    await page.click('#restore');
+    assert.equal((await saved()).progress.hinge.reps, 8);
+    await shut(page, 'settings');
+    await open(page, 'shelf');
+    await page.locator('[data-fix=hinge]').first().click();
+    await page.click('#fixadd');
+    await page.click('[data-set="0"] [data-remove]');
+    await page.click('#fixform .big');
+    const { gigs } = await saved();
+    assert.deepEqual(gigs[1].sets, [{ id: 'hinge', reps: 8, kg: 8 }]);
+  }),
   // a finished gig with a wrong number in it
   fix: () => phone('fix', async (page, snap) => {
     const old = { date: '2026-12-29T05:00:00.000Z', title: 'Car Door Bum Ballad', seed: 5, bpm: 92, layers: ['drums'], moves: ['goblet', 'plank'], reps: 127, seconds: 1740, minutes: 25, place: 'gym', best: { goblet: { reps: 8, kg: 8 }, plank: { reps: 8, kg: 0 } }, feels: [] };
@@ -314,8 +345,19 @@ const jobs = {
     let s = await saved();
     assert.deepEqual([s.gigs[0].best.goblet, s.gigs[0].reps, s.progress.goblet], [{ reps: 8, kg: 12.5 }, 127, { reps: 8, kg: 12.5 }]);
     await page.click('[aria-label="Edit Dumbbell deadlift"]');
+    await box(0, 'reps').fill('999');
+    await page.click('[data-set="1"] [data-remove]');
+    assert.equal(await box(0, 'reps').inputValue(), '999');
+    assert.equal(await box(0, 'reps').getAttribute('aria-invalid'), 'true');
+    assert.equal(await page.locator('#fixsets li').count(), 3);
+    await page.click('#fixform .big');
+    assert.ok(await page.locator('#fix').isVisible());
+    await box(0, 'reps').fill('8');
     await box(1, 'kg').click(); await page.keyboard.type('12'); await page.keyboard.press('Tab'); // carries on to set 3, not back to set 1
     assert.deepEqual([await box(0, 'kg').inputValue(), await box(2, 'kg').inputValue()], ['10', '12']);
+    await page.click('#fixadd');
+    assert.equal(await box(3, 'kg').inputValue(), '12');
+    await page.click('[data-set="1"] [data-remove]');
     await page.click('[data-set="2"] [data-key=reps] [data-by="-1"]');
     await snap('sets');
     await page.click('#fixform .big');
@@ -324,9 +366,40 @@ const jobs = {
     assert.deepEqual([s.gigs[1].sets.map((x) => [x.reps, x.kg]), s.gigs[1].reps], [[[8, 10], [8, 12], [7, 12]], 23]);
     await open(page, 'shelf');
     assert.match(await text(page, 'records'), /8 reps, 10 kg each hand, then 8, 7 reps, 12 kg each hand/);
+
+    await page.locator('#records summary').nth(1).click();
+    await page.click('[aria-label="Edit Plank"]');
+    await page.click('#fixadd');
+    assert.equal(await box(1, 'reps').inputValue(), '20');
+    await box(0, 'reps').fill('25');
+    await page.click('#fixform .big');
+    await page.reload();
+    s = await saved();
+    assert.deepEqual(s.gigs[0].sets.map((x) => x.reps), [10, 8]);
+    assert.equal(s.gigs[0].reps, 137);
+    assert.equal(s.gigs[0].best.goblet.kg, 12.5);
+  }),
+  // An iPhone keeps the keyboard up when you tap a button, so the box you were typing in never loses focus by itself.
+  keyboard: () => phone('keyboard', async (page) => {
+    const old = { date: '2026-12-31T05:00:00.000Z', title: 'Bend and Send', seed: 6, bpm: 92, layers: ['drums'], moves: ['hinge'], reps: 16, seconds: 1740, minutes: 25, place: 'gym', best: { hinge: { reps: 16, kg: 20 } }, sets: [{ id: 'hinge', reps: 16, kg: 20 }], feels: [] };
+    await page.evaluate((g) => localStorage.setItem('dadband.v1', JSON.stringify({ v: 2, gigs: [g] })), old);
+    await page.reload();
+    await open(page, 'shelf');
+    await page.click('[aria-label="Edit Dumbbell deadlift"]');
+    const box = (set) => page.locator(`[data-set="${set}"] [data-key=reps] input`), tap = (q) => page.locator(q).evaluate((b) => b.click()); // a tap that leaves the focus alone
+    const reps = () => page.locator('#fixsets [data-key=reps] input').evaluateAll((all) => all.map((x) => x.value));
+    await box(0).click(); await page.keyboard.type('8'); await tap('#fixadd');
+    assert.deepEqual(await reps(), ['8', '8']);
+    await box(0).click(); await page.keyboard.type('11'); await tap('[data-set="1"] [data-key=reps] [data-by="1"]');
+    assert.deepEqual(await reps(), ['11', '9']);
+    await box(0).click(); await page.keyboard.type('12'); await tap('[data-set="1"] [data-remove]');
+    assert.deepEqual(await reps(), ['12']);
+    await box(0).click(); await page.keyboard.type('999'); await tap('#fixadd');
+    assert.deepEqual(await reps(), ['999']); // a typo stays where you can see it
   }),
   // you did something other than what it said
   honest: () => phone('honest', async (page, snap) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => { Math.random = () => 0.4; }); // opens with the dumbbell deadlift, 8 reps at 8 kg
     await page.reload();
     await page.click('#play');
@@ -338,6 +411,9 @@ const jobs = {
     await until(page, () => document.getElementById('next').textContent === 'Skip rest');
     const reps = page.locator('#didreps input'), kg = page.locator('#didkg input');
     assert.equal(await kg.inputValue(), '8');
+    assert.ok(await page.locator('#addset').isHidden());
+    const finished = (n) => `Just done: Dumbbell deadlift, set ${n}`;
+    assert.equal(await text(page, 'asked'), finished(1));
     await page.click('#didreps [data-by="1"]');
     assert.equal(await reps.inputValue(), '2');
     await kg.click();
@@ -352,15 +428,44 @@ const jobs = {
     await page.click('#next');
     await until(page, () => !document.getElementById('feel').hidden);
     assert.equal(await kg.inputValue(), '12.5'); // the next set already knows
+    assert.equal(await text(page, 'asked'), finished(2));
+    assert.equal(await text(page, 'upnext'), 'Up next');
+    assert.notEqual(await text(page, 'what'), 'Dumbbell deadlift');
+    assert.ok(await page.locator('.words #cue').isVisible());
+    await snap('ready');
+    await reps.fill('8');
+    await page.click('#addset');
+    assert.deepEqual([await reps.inputValue(), await kg.inputValue()], ['8', '12.5']);
+    await page.click('#didreps [data-by="1"]');
+    await page.click('#removeset');
+    assert.equal(await reps.inputValue(), '8');
+    await page.click('#addset');
+    const panel = page.getByRole('region', { name: finished(3) });
+    for (const control of ['#didreps', '#didkg', '#removeset', '#addset', '[data-feel=easy]', '[data-feel=good]', '[data-feel=brutal]']) {
+      assert.ok(await panel.locator(control).isVisible(), control);
+    }
+    await panel.locator('[data-feel=good]').click();
+    for (const height of [844, 667]) {
+      await page.setViewportSize({ width: 390, height });
+      const ready = page.getByRole('button', { name: "I'm ready" });
+      const box = await ready.boundingBox(), card = await panel.boundingBox(), tip = await page.locator('.words').boundingBox();
+      assert.ok(tip.y + tip.height <= card.y && card.y + card.height <= box.y);
+      assert.ok(box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= height);
+      assert.equal(await page.evaluate(() => window.scrollY), 0);
+      await snap(`ready-${height}`);
+    }
+    await snap('extra');
     await kg.fill('nonsense');
     await reps.click();
     assert.equal(await kg.inputValue(), '12.5');
     await page.click('#pause'); await page.click('#leave');
     await page.waitForSelector('#encore:not([hidden])');
     const { gigs, progress } = await page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')));
-    assert.deepEqual(gigs[0].sets, [{ id: 'hinge', reps: 10, kg: 12.5 }, { id: 'hinge', reps: 1, kg: 12.5 }]);
-    assert.equal(gigs[0].reps, 11);
-    assert.deepEqual(progress.hinge, { reps: 10, kg: 12.5 });
+    assert.deepEqual(gigs[0].sets, [{ id: 'hinge', reps: 10, kg: 12.5 }, { id: 'hinge', reps: 8, kg: 12.5 }, { id: 'hinge', reps: 8, kg: 12.5, extra: true }]);
+    assert.equal(gigs[0].reps, 26);
+    assert.deepEqual(gigs[0].feels, ['good']);
+    assert.deepEqual(gigs[0].ratings, { hinge: 'good' });
+    assert.deepEqual(progress.hinge, { reps: 11, kg: 12.5 });
   }),
   // iPhones sometimes cut the sound without telling anyone, and the whole show runs on the sound
   silence: () => phone('silence', async (page) => {

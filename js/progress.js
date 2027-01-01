@@ -1,5 +1,7 @@
 // What is already happening before anyone can see it. No DOM: node --test covers all of it.
 import { byId } from './moves.js';
+import { targetsFrom } from './targets.js';
+export { did, ratingsOf } from './targets.js';
 import { isOuting } from './outings.js';
 import { adapt, allReps, makePlan, rng, target } from './plan.js';
 import { daysSince } from './store.js';
@@ -142,13 +144,6 @@ export function cameTrue(f, gigs, now = new Date()) {
   return { due: true, reps: reps >= f.reps ? reps : 0 };
 }
 
-/** What you did, for next time: the weight you ended on, and your best set at it. A set the gig ended in the middle of says nothing. */
-export function did(sets, id) {
-  const list = (Array.isArray(sets) ? sets : []).filter((s) => s?.id === id && !s.open && s.reps > 0 && Number.isFinite(s.reps) && Number.isFinite(s.kg));
-  if (!list.length) return null;
-  const { kg } = list.at(-1);
-  return { reps: Math.max(...list.filter((s) => s.kg === kg).map((s) => s.reps)), kg };
-}
 const kept = (id, s) => Object.hasOwn(byId, id) && byId[id].reps && Number.isFinite(s?.reps) && s.reps > 0;
 const shownReps = (id, s, bpm) => (byId[id].hold ? s.seconds ?? holdSeconds(s.reps, bpm) : s.reps);
 export const itsSets = (g, id) => (Array.isArray(g.sets) ? g.sets : []).filter((s) => s?.id === id && kept(id, s));
@@ -157,26 +152,68 @@ export function setsOf(g, id) {
   const list = itsSets(g, id), best = g.best?.[id];
   return (list.length ? list : kept(id, best) ? [best] : []).map((s) => ({ reps: shownReps(id, s, g.bpm), kg: Number(s.kg) || 0 }));
 }
+
+// Older drafts only kept the actual count for the whole workout. Recover the
+// missing side from the remainder only when every other set is accounted for.
+function originalSets(gig, id, real) {
+  if (!real.length) return [gig.best[id]];
+  if (!byId[id].sides) return real;
+  const cut = real.find((s) => s.open && s.total === undefined);
+  if (!cut || gig.sets.some((s) => s?.bestOnly || (s?.open && s !== cut))) return real;
+
+  const others = gig.sets.filter((s) => s !== cut).reduce((n, s) => {
+    const sides = byId[s?.id]?.sides ? 2 : 1;
+    return n + (s?.total ?? s?.reps * sides);
+  }, 0);
+  const total = gig.reps - others;
+  if (total < cut.reps || total >= cut.reps * 2 || !Number.isFinite(total)) return real;
+  return real.map((s) => s === cut ? { ...s, total } : s);
+}
+
+// A hold is edited in seconds, but its plan and workout total are in bars.
+function correctedSets(gig, id, old, list) {
+  const m = byId[id], was = setsOf(gig, id);
+  const fixed = [], planned = old.filter((s) => !s.extra).length;
+  for (const [i, { reps, kg, source = i, copyOf }] of list.entries()) {
+    const next = { ...old[source], id, kg, ...(!old[source] && i >= planned && { extra: true }) }; // one that replaces a planned set is not extra
+    if (reps !== was[source]?.reps) {
+      delete next.total; // a new per-side count supersedes the exact count at cutoff
+      if (m.hold) {
+        // Copy the original bar count even if the source row has since changed.
+        const copy = !old[source] && (old[copyOf] ?? fixed.at(-1));
+        next.reps = copy && shownReps(id, copy, gig.bpm) === reps ? copy.reps : Math.max(1, Math.round((reps * gig.bpm) / 240));
+        next.seconds = reps;
+      } else next.reps = reps;
+    }
+    fixed.push(next);
+  }
+  return fixed;
+}
+
 /** The same state with one move of a saved gig corrected: `list` is setsOf() with other numbers in it. */
 export function amend(state, gig, id, list, now = new Date().toISOString()) {
-  const m = byId[id], was = setsOf(gig, id), real = itsSets(gig, id), old = real.length ? real : [gig.best[id]];
-  const fixed = old.map((s, i) => {
-    const to = list[i] ?? was[i], next = { ...s, kg: to.kg };
-    if (to.reps !== was[i].reps) Object.assign(next, m.hold ? { reps: Math.max(1, Math.round((to.reps * gig.bpm) / 240)), seconds: to.reps } : { reps: to.reps });
-    return next;
-  });
-  const top = (sets) => sets.reduce((a, b) => (better(a, b) ? b : a));
-  const { reps, kg } = top(fixed), next = { ...gig, best: { ...gig.best, [id]: { reps, kg } }, edited: now };
-  next.reps = gig.reps + fixed.reduce((n, s, i) => n + s.reps - old[i].reps, 0) * (m.sides ? 2 : 1);
-  if (real.length) next.sets = gig.sets.map((s) => (real.includes(s) ? fixed[real.indexOf(s)] : s));
-  const out = { ...state, gigs: state.gigs.map((g) => (g === gig ? next : g)) };
-  // Next time's numbers move along by as much, so "easy" or "brutal" still counts. A newer gig with this move knows better.
-  if (state.gigs.some((g) => g !== gig && Date.parse(g.date) > Date.parse(gig.date) && g.moves.includes(id))) return out;
-  const from = real.length ? did(gig.sets, id) : gig.best[id], to = real.length ? did(next.sets, id) : next.best[id];
-  if (!from || !to) return out;
-  const p = target(m, state.progress), shift = (k) => Math.round((p[k] + to[k] - (from[k] || 0)) * 100) / 100;
-  out.progress = { ...state.progress, [id]: { reps: Math.max(1, shift('reps')), kg: m.kg ? Math.max(0.5, shift('kg')) : 0 } };
-  return out;
+  if (!list.length) return state;
+  const m = byId[id], real = itsSets(gig, id), old = originalSets(gig, id, real);
+  const fixed = correctedSets(gig, id, old, list);
+  const top = fixed.reduce((a, b) => (better(a, b) ? b : a), fixed[0]);
+  const next = { ...gig, best: { ...gig.best, [id]: { reps: top.reps, kg: top.kg } }, edited: now };
+  const volume = (sets) => sets.reduce((n, s) => n + (s.total ?? s.reps * (m.sides ? 2 : 1)), 0);
+  next.reps = gig.reps + volume(fixed) - volume(old);
+  if (real.length) {
+    // Replace in place, keeping other moves and skipped sets in their original order.
+    let i = 0;
+    next.sets = gig.sets.flatMap((s) => {
+      if (!real.includes(s)) return [s];
+      if (++i === real.length) return fixed.slice(i - 1);
+      return i <= fixed.length ? [fixed[i - 1]] : [];
+    });
+  } else if (fixed.length > 1) {
+    // This one known set already contributed to the old total.
+    fixed[0].bestOnly = true;
+    next.sets = [...(Array.isArray(gig.sets) ? gig.sets : []), ...fixed];
+  }
+  const gigs = state.gigs.map((g) => (g === gig ? next : g));
+  return { ...state, gigs, progress: targetsFrom(gigs) };
 }
 
 /** What a saved gig was made of, one line per move. Gigs from before 0.1.1 only know the best set of each. */
@@ -189,10 +226,14 @@ export function recap(g) {
   };
   const sets = (Array.isArray(g.sets) ? g.sets : []).filter((s) => kept(s?.id, s));
   if (!sets.length) return g.moves.filter(known).map((id) => ({ id, text: kept(id, g.best?.[id]) ? `Best set: ${line(id, [g.best[id]])}` : '' }));
-  return [...new Set(sets.map((s) => s.id))].map((id) => {
+  const ids = sets.some((s) => s.bestOnly) ? g.moves.filter(known) : [...new Set(sets.map((s) => s.id))];
+  return ids.map((id) => {
+    const rows = sets.filter((s) => s.id === id);
+    if (!rows.length) return { id, text: kept(id, g.best?.[id]) ? `Best set: ${line(id, [g.best[id]])}` : '' };
+    const first = rows[0].bestOnly ? `Best set: ${line(id, [rows.shift()])}` : '';
     const runs = [];
-    for (const s of sets.filter((x) => x.id === id)) if (runs.at(-1)?.[0].kg === s.kg) runs.at(-1).push(s); else runs.push([s]);
-    return { id, text: runs.map((r) => line(id, r)).join(', then ') };
+    for (const s of rows) if (runs.at(-1)?.[0].kg === s.kg) runs.at(-1).push(s); else runs.push([s]);
+    return { id, text: [first, ...runs.map((r) => line(id, r))].filter(Boolean).join(', then ') };
   });
 }
 /** A number somebody typed, or null if it isn't one we can use. */
@@ -203,12 +244,9 @@ export function reading(text, { min = 0, max, whole = false }) {
   return n >= min && n <= max ? n : null;
 }
 
-/** Adds a gig to your records. The next targets start from what you did, and how it felt nudges them. */
+/** Adds a gig to your records, keeping the compact feels list for older readers. */
 export function bank(state, { record, feels }) {
-  for (const id of record.moves) {
-    if (!byId[id]?.reps) continue;
-    const real = did(record.sets, id), now = real ? { ...state.progress, [id]: real } : state.progress;
-    state.progress = feels[id] ? adapt(byId[id], now, feels[id]) : { ...now, [id]: target(byId[id], now) };
-  }
+  if (feels && Object.keys(feels).length) record.ratings = Object.fromEntries(record.moves.filter((id) => feels[id]).map((id) => [id, feels[id]]));
   state.gigs.push(record);
+  state.progress = targetsFrom(state.gigs);
 }
