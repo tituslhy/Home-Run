@@ -19,7 +19,7 @@
   <section class="poster">
     <canvas id="poster">A strong dad in a headband lifting a guitar to the sky, with his two girls cheering</canvas>
     <h1>Dad Band</h1>
-    <small id="version">v0.1.11</small>
+    <small id="version">v0.1.12</small>
     <div id="heat">
       <span class="now"><b id="deg"></b><span id="venue"></span></span>
       <span id="mood" aria-live="polite"></span>
@@ -110,6 +110,17 @@
       <label class="row"><span>Nudge me when I'm away</span><input type="checkbox" id="nudge"></label>
       <label class="row" id="nudgetime" hidden><span>What time?</span><select id="nudgehour"></select></label>
       <output id="nudgenote" class="small"></output>
+    </section>
+    <section id="claude" hidden>
+      <label class="row"><span>Let Claude see my workouts</span><input type="checkbox" id="claudeon"></label>
+      <p id="claudenote" class="small" role="status"></p>
+      <div id="claudekey" hidden>
+        <p class="small">In Claude, add a custom connector with this address. For sign-in choose API key, and send it as Authorization: Bearer.</p>
+        <label class="line"><span>Address</span><input id="claudeurl" readonly></label>
+        <label class="line"><span>Key</span><input id="claudesecret" readonly autocomplete="off" spellcheck="false"></label>
+        <div class="pair"><button type="button" class="quiet" data-copy="claudeurl">Copy address</button><button type="button" class="quiet" data-copy="claudesecret">Copy key</button></div>
+        <p class="small"><b>The key is shown only now.</b> If you lose it, switch this off and on again for a new one.</p>
+      </div>
     </section>
     <section id="account">
       <p id="who"></p>

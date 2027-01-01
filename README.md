@@ -48,10 +48,23 @@ After the first visit it works with no signal, which is handy in a basement gym.
 - **A line a day.** Something cheeky and encouraging above the big button. Add your own to `QUOTES` in `js/copy.js`.
 - **A tap on the shoulder, if you want one.** Switch it on in *Backstage*, pick a time, and your phone gets a nudge at most once a week, only after 4 days without a gig. On an iPhone the app has to be on your Home Screen.
 - **Walks and rides count too.** Tap *Log a walk or a ride* afterwards and say how long. They warm the room at half speed and get a sleeve on your shelf. They never stand in for the strength work, so the suggested length, the planner and your four-week pace look past them.
+- **Ask Claude how it's going.** Switch on *Let Claude see my workouts* in *Backstage* and the Claude app can read every gig, do the sums and write down a walk or a ride for you. See below.
 - **No streaks to lose.** Two gigs is a good week. The heat only goes up.
 - **With the girls:** exercises become giraffes, bears and drawbridges, and the coach stops swearing.
 
-You log in with an email and password. Records are saved on the phone first, so gigs work with no signal, then synced to your account in Supabase, where the database only lets each person read their own. The girls' names never leave the phone. No tracking. If you switch phone nudges on, your account also keeps your phone's push address, the hour you picked and your time zone. The nudge itself travels empty and the phone picks the words. *Backstage* has sign out, delete my account, and a backup you can copy. The database setup is in `supabase/migrations`, and ideas for later are in `docs/drawer`.
+You log in with an email and password. Records are saved on the phone first, so gigs work with no signal, then synced to your account in Supabase, where the database only lets each person read their own. The girls' names never leave the phone. No tracking. If you switch phone nudges on, your account also keeps your phone's push address, the hour you picked and your time zone. The nudge itself travels empty and the phone picks the words. If you let Claude in, your account also keeps the key's fingerprint (never the key) and your time zone, and whatever Claude looks up goes to the Claude app. *Backstage* has sign out, delete my account, and a backup you can copy. The database setup is in `supabase/migrations`, and ideas for later are in `docs/drawer`.
+
+## Let Claude read it
+
+1. In *Backstage*, switch on **Let Claude see my workouts**. It shows an address and a key. The key is shown only then, so copy it straight away.
+2. In Claude, add a custom connector with that address. For sign-in choose API key, and send it as `Authorization: Bearer`.
+3. Ask away: "how has my back been doing since November?", or "we walked 25 minutes after dinner".
+
+Claude can read your workouts and add walks and rides. It can't change or delete anything, and the database enforces that, not just the connector.
+Gym and home gigs are still played in the app. Anyone with the key can do what Claude can, so treat it like a password. Lost it? Switch off and on
+again for a new one. Switching off cuts Claude off at once. Signing out doesn't, so switch it off first if you mean to.
+
+To set it up on your own Supabase: run the migrations (Postgres 16 or newer), put your own address in `js/claude.js`, then `supabase functions deploy claude`.
 
 ## About the knee
 
@@ -74,6 +87,8 @@ giving way means go and see someone.
 | `js/draw.js` | Dad, the girls and the gym equipment |
 | `js/copy.js` | All the jokes. `[spicy\|mild]` picks by the swearing setting |
 | `js/nudges.js` | Switches phone nudges on and off. The sender is `supabase/functions/nudge`, woken by an hourly job in the database |
+| `js/claude.js` | Makes and removes the key that lets Claude in |
+| `supabase/functions/claude` | What Claude talks to. `tools.js` has the logic and borrows the rules from `js/`, `index.ts` is the door and the database |
 | `js/main.js` | Screens and buttons |
 | `sw.js` | Offline support. Bump the version here, in `index.html` and in `package.json` when you change any file |
 

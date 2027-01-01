@@ -54,7 +54,7 @@ export const better = (a, b) => b.kg > a.kg || (b.kg === a.kg && b.reps > a.reps
 const growth = (a, b) => (b.kg > a.kg ? 1 + b.kg / a.kg : b.reps / a.reps);
 const biggest = (list) => list.filter((x) => better(x.from, x.to)).sort((x, y) => growth(y.from, y.to) - growth(x.from, x.to))[0] || null;
 
-const measure = (id, g) => { // holds in seconds, because a bar is longer in a slow song
+export const measure = (id, g) => { // holds in seconds, because a bar is longer in a slow song
   const b = g.best?.[id];
   if (!Number.isFinite(b?.reps)) return null;
   return { reps: byId[id].hold ? holdSeconds(b.reps, g.bpm) : b.reps, kg: b.kg ?? 0 };
@@ -151,7 +151,7 @@ export function did(sets, id) {
 }
 const kept = (id, s) => Object.hasOwn(byId, id) && byId[id].reps && Number.isFinite(s?.reps) && s.reps > 0;
 const shownReps = (id, s, bpm) => (byId[id].hold ? s.seconds ?? holdSeconds(s.reps, bpm) : s.reps);
-const itsSets = (g, id) => (Array.isArray(g.sets) ? g.sets : []).filter((s) => s?.id === id && kept(id, s));
+export const itsSets = (g, id) => (Array.isArray(g.sets) ? g.sets : []).filter((s) => s?.id === id && kept(id, s));
 /** The sets of one move in a saved gig, ready to correct. Holds are in seconds. An older gig only has its best one. */
 export function setsOf(g, id) {
   const list = itsSets(g, id), best = g.best?.[id];
