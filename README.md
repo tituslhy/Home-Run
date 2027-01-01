@@ -47,6 +47,7 @@ After the first visit it works with no signal, which is handy in a basement gym.
 - **A nudge, not a shove.** Home says when your last gig was, with a kind word that fits the gap. Sore, tired or busy is a fine answer.
 - **A line a day.** Something cheeky and encouraging above the big button. Add your own to `QUOTES` in `js/copy.js`.
 - **A tap on the shoulder, if you want one.** Switch it on in *Backstage*, pick a time, and your phone gets a nudge at most once a week, only after 4 days without a gig. On an iPhone the app has to be on your Home Screen.
+- **Walks and rides count too.** Tap *Log a walk or a ride* afterwards and say how long. They warm the room at half speed and get a sleeve on your shelf. They never stand in for the strength work, so the suggested length, the planner and your four-week pace look past them.
 - **No streaks to lose.** Two gigs is a good week. The heat only goes up.
 - **With the girls:** exercises become giraffes, bears and drawbridges, and the coach stops swearing.
 
@@ -67,6 +68,7 @@ giving way means go and see someone.
 | `js/moves.js` | The exercises: poses, cues, knee rating. Add your own here |
 | `js/plan.js` | Picks a workout, and makes it harder or easier over time |
 | `js/progress.js` | Heat, venues, the suggested length, the forecast and "first time / today" |
+| `js/outings.js` | The rules for walks and gym-bike rides |
 | `js/session.js` | Runs the workout one bar at a time, so reps always land on the beat |
 | `js/music.js` | The band. Every sound is synthesised, no audio files |
 | `js/draw.js` | Dad, the girls and the gym equipment |

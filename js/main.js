@@ -1,6 +1,6 @@
 import { AREAS, byId } from './moves.js';
 import { makePlan, swapFor, toppedUp, SWITCH_BARS } from './plan.js';
-import { amend, bank, cameTrue, forecast, heatAt, holdSeconds, journey, lastGig, proof, reading, recap, room, roomAt, setsOf, suggest } from './progress.js';
+import { amend, bank, cameTrue, forecast, heatAt, heatOf, holdSeconds, journey, lastGig, proof, reading, recap, room, roomAt, setsOf, suggest } from './progress.js';
 import { BAND, Clock, Roadie, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
@@ -12,6 +12,7 @@ import * as copy from './copy.js';
 import { clean, dropDraft, load, save, saveDraft, takeDraft } from './store.js';
 import { Account, connect } from './account.js';
 import { Nudges } from './nudges.js';
+import { isOuting, KM, makeOuting, MINUTES, problem, spokenOuting } from './outings.js';
 import { gigId, mergeGigs, same } from './sync.js';
 
 const $ = (id) => document.getElementById(id);
@@ -216,6 +217,13 @@ function whatYouDid(r, open) {
   const list = recap(r).map(({ id, text }) => `<li><div><b>${esc(nameIn(r, id))}</b>${text ? `<span>${esc(text)}</span>` : ''}</div>${text ? `<button data-fix="${id}" aria-label="Edit ${esc(nameIn(r, id))}">Edit</button>` : ''}</li>`).join('');
   return list && `<details data-gig="${gigId(r)}"${open ? ' open' : ''}><summary>What you did</summary><ul>${list}</ul></details>`;
 }
+const shelfDay = (r) => esc(new Date(r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }));
+/** The sleeve and what is written under it. A walk has no song, so there is nothing to press. */
+function sleeve(r) {
+  if (!isOuting(r)) return `<button data-play="${r.seed}" aria-label="Play ${esc(r.title)}">${cover(r.seed)}<b>${esc(r.title)}</b><small>${shelfDay(r)}, ${Number(r.reps) || 0} reps</small></button>`;
+  const more = spokenOuting(r);
+  return `<div class="out">${cover(r.seed)}<b>${esc(r.title)}</b><small>${copy.OUTINGS[r.kind].type}: ${shelfDay(r)}, ${Number(r.minutes) || 0} min</small>${more && `<small>${esc(more)}</small>`}</div>`;
+}
 /** What changes with the date: the quote, when you last played, and a gentle word about it. */
 function renderToday() {
   $('quote').textContent = copy.quote(new Date(), state.prefs.place === 'girls');
@@ -232,7 +240,8 @@ function renderShelf() {
   $('shelfnote').textContent = !n ? 'Empty, for now. Every workout you finish becomes a record here.'
     : soldOut.length ? `Sold out for good: ${soldOut.join(', ')}. Now playing: ${name}.` : `Now playing: ${name}. It never cools down between gigs.`;
   const seen = [...$('records').querySelectorAll('details')], open = new Set(seen.filter((d) => d.open).map((d) => d.dataset.gig));
-  $('records').innerHTML = [...state.gigs].reverse().map((r, i) => `<div><button data-play="${r.seed}" aria-label="Play ${esc(r.title)}">${cover(r.seed)}<b>${esc(r.title)}</b><small>${esc(new Date(r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}, ${Number(r.reps) || 0} reps</small></button>${whatYouDid(r, open.has(gigId(r)) || (!i && !seen.some((d) => d.dataset.gig === gigId(r))))}<button data-drop="${gigId(r)}" aria-label="Delete ${esc(r.title)}">Delete</button></div>`).join('');
+  const list = [...state.gigs].reverse(), newest = list.find((r) => !isOuting(r));
+  $('records').innerHTML = list.map((r) => `<div>${sleeve(r)}${whatYouDid(r, open.has(gigId(r)) || (r === newest && !seen.some((d) => d.dataset.gig === gigId(r))))}<button data-drop="${gigId(r)}" aria-label="Delete ${esc(r.title)}">Delete</button></div>`).join('');
   const sum = (k) => state.gigs.reduce((t, r) => t + (Number(r[k]) || 0), 0);
   $('stats').innerHTML = n ? [[n, n === 1 ? 'gig' : 'gigs'], [sum('reps').toLocaleString(), 'reps'], [Math.round(sum('seconds') / 60).toLocaleString(), 'min on stage']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') : '';
 }
@@ -387,6 +396,79 @@ $('fixform').onsubmit = (e) => {
   const r = state.gigs.find((g) => gigId(g) === fix.gig), was = r && setsOf(r, fix.id);
   if (r && !same(was, fix.sets)) { state = amend(state, r, fix.id, fix.sets); keep(); renderHome(); }
   $('fix').close();
+};
+
+// -- a walk or a ride, written down afterwards ----------------------------------------------------------
+const USUAL = { walk: 20, bike: 30 }, STEP = 5;
+const OUTING = {
+  minutes: 'Between 1 and 240 minutes, please.', start: 'When did it start?', km: 'That distance doesn\'t look right.',
+  future: 'That one isn\'t over yet. Check when it started, and for how long.',
+};
+let out = null; // { kind, minutes, touched: you changed the minutes, moved: you changed the start }
+const minutesBox = $('outminutes').querySelector('input');
+const forInput = (d) => new Date(d - new Date(d).getTimezoneOffset() * 6e4).toISOString().slice(0, 16); // local time, the way a date box wants it
+function showOuting() {
+  for (const x of $('outkind').querySelectorAll('input')) x.checked = x.value === out.kind;
+  if (!minutesBox.hasAttribute('aria-invalid')) minutesBox.value = out.minutes;
+  if (!out.moved) $('outstart').value = forInput(Date.now() - out.minutes * 6e4);
+  $('outeffort').hidden = out.kind !== 'bike';
+  $('outfamily').hidden = out.kind !== 'walk';
+}
+$('log').addEventListener('click', () => {
+  out = { kind: 'walk', minutes: USUAL.walk };
+  $('outingform').reset();
+  $('outnote').textContent = '';
+  minutesBox.removeAttribute('aria-invalid');
+  $('outkm').removeAttribute('aria-invalid');
+  $('outstart').max = forInput(Date.now());
+  showOuting();
+});
+$('outkind').onchange = (e) => {
+  out.kind = e.target.value;
+  if (!out.touched) out.minutes = USUAL[out.kind];
+  showOuting();
+};
+$('outstart').oninput = () => { out.moved = true; $('outnote').textContent = ''; };
+$('outkm').oninput = (e) => { e.target.removeAttribute('aria-invalid'); $('outnote').textContent = ''; };
+$('outminutes').onclick = (e) => {
+  const by = +e.target.dataset.by;
+  if (!by) return;
+  const next = (by > 0 ? Math.floor(out.minutes / STEP) + 1 : Math.ceil(out.minutes / STEP) - 1) * STEP;
+  minutesBox.removeAttribute('aria-invalid');
+  Object.assign(out, { minutes: Math.min(MINUTES.max, Math.max(MINUTES.min, next)), touched: true });
+  showOuting();
+};
+minutesBox.onfocus = () => makeRoom(minutesBox);
+minutesBox.onblur = () => {
+  const n = reading(minutesBox.value, MINUTES);
+  if (n !== null) Object.assign(out, { minutes: n, touched: true });
+  else if (minutesBox.value) minutesBox.setAttribute('aria-invalid', true);
+  showOuting();
+};
+$('outingform').onsubmit = (e) => {
+  e.preventDefault();
+  if (document.activeElement === minutesBox) minutesBox.blur(); // counts what you were typing
+  const typed = $('outkm').value.trim(), walked = out.kind === 'walk';
+  const it = {
+    kind: out.kind, minutes: minutesBox.hasAttribute('aria-invalid') ? NaN : out.minutes, start: $('outstart').value,
+    km: typed ? reading(typed, KM) ?? NaN : undefined,
+    effort: walked ? undefined : $('outeffort').querySelector(':checked')?.value, family: walked && $('family').checked,
+  };
+  const wrong = problem(it);
+  $('outkm').setAttribute('aria-invalid', wrong === 'km');
+  if (wrong) {
+    $('outnote').textContent = OUTING[wrong];
+    ({ minutes: minutesBox, km: $('outkm') }[wrong] ?? $('outstart')).focus();
+    return;
+  }
+  const r = makeOuting({ ...it, seed: Math.floor(Math.random() * 1e6) }, state.gigs), before = room(state.gigs);
+  state = { ...state, gigs: mergeGigs(state.gigs, [r]) };
+  keep();
+  const after = room(state.gigs), degrees = Math.round(heatOf(r) * 10) / 10;
+  $('outing').close();
+  view = 'now';
+  renderHome();
+  $('rescued').textContent = `"${r.title}" is on the shelf. The room is ${degrees}\u00b0 warmer.${after.venue > before.venue ? ` ${before.name}: sold out for good!` : ''}${save(state) ? '' : ' (This browser wouldn\'t save it, sorry.)'}`;
 };
 
 // -- the show --------------------------------------------------------------------------------------------

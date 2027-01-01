@@ -69,10 +69,16 @@ export const SONGS = {
   crunch: ['Crunch Time', 'Number Cruncher', 'Peekaboo Blues'],
   seatwist: ['Twist And Shout Less', 'Plot Twist', 'Up The Creek'],
 };
+// Walks and bike rides. He watches YouTube on the bike when the gym is packed, and walks after dinner.
+export const OUTINGS = {
+  walk: { type: 'The Encore', titles: ['Walk This Way Home', 'Stairway To Leftovers', 'These Shoes Were Made For Digesting', 'Once More Round The Block', 'Strolling Stones', 'Dessert Had It Coming', 'Another One Bites The Crust'] },
+  bike: { type: 'On Tour', titles: ['World Tour Of One Spot', 'Born To Be Mild', 'Every Machine Was Taken', 'Skip Ad In Five Kilometres', 'Like, Subscribe And Pedal', 'Bohemian Cyclody', 'Autoplay All Night Long'] },
+};
 export const REMIX = ['', '', '', ' (Live Downstairs)', ' (Extended Mix)', ' (Acoustic)', ' (Deluxe)', ' (Remastered)', ' (feat. {little})', ' (feat. {big})'];
 
 // A nudge, never a shove: no guilt, no streaks, and doing nothing today is always a fine answer.
-export function nudge({ days, legs }) {
+export function nudge({ days, legs, outing }) {
+  if (days === 0 && outing) return 'Lovely. That counts. A short gig would fit on top, and so would the sofa.';
   if (days === 0) return 'That\'s today done. Feet up.';
   if (days <= 3 && legs) return 'Legs still sore? Work on something else, or rest. Both count as looking after yourself.';
   if (days === 1) return 'A day off is part of the song.';

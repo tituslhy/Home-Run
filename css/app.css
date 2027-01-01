@@ -66,13 +66,26 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 #kneenote:empty,#focusnote:empty,#rescued:empty{display:none}
 #kneenote,#focusnote,#rescued{font-weight:600;font-size:16px}
 #play{width:100%;font-size:clamp(19px,6vw,24px);padding:17px}
+#log{width:100%;font-size:16px;color:#dcc3e6;box-shadow:inset 0 0 0 2px #ffffff40}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#outingform{display:grid;gap:12px}
+#outingform legend{font-weight:600}
+#outkm::placeholder{color:#a77bbd}
+#outing .seg{background:#ffffff1c}
+#outing .step button{width:64px}
+#outing .step input[aria-invalid=true],#outkm[aria-invalid=true]{color:var(--pink)}
+#outnote{color:var(--yellow);font-weight:700}
+#outnote:empty{display:none}
+/* iPhones give a date box its own width unless it is told twice. */
+.line{display:grid;gap:4px;font-weight:600}
+.line input{appearance:none;-webkit-appearance:none;width:100%;max-width:100%;min-height:46px;background:var(--ink);border:2.5px solid #a77bbd;border-radius:10px;padding:9px 12px;font-size:16px;color:var(--white);color-scheme:dark}
 #login,#login fieldset{display:grid;gap:12px}
 #login label{font-weight:800}
 #login input{width:100%;background:var(--white);color:var(--ink);border:0;border-radius:12px;padding:13px 14px;font-size:18px}
 #login .big{width:100%}
 #loginnote:empty{display:none}
 #loginnote{color:var(--yellow);font-weight:700}
-.locked #last,.locked #quote,.locked #picks,.locked #play,.locked nav{display:none}
+.locked #last,.locked #quote,.locked #picks,.locked #play,.locked #log,.locked nav{display:none}
 #account{display:grid;gap:8px;overflow-wrap:anywhere}
 #who{font-weight:700}
 .setlist{background:var(--yellow)}
@@ -95,6 +108,7 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 #records .on svg{box-shadow:0 0 0 5px var(--yellow)}
 #records b{display:block;line-height:1.2;margin-top:8px;font-size:16px;overflow-wrap:anywhere}
 #records small{font-size:14px;color:#dcc3e6}
+#records .out small{display:block}
 #records>div:has(details[open]){grid-column:1/-1}
 #records>div:has(details[open])>[data-play]{width:calc(50% - 8px);max-width:210px}
 #records summary{min-height:44px;display:list-item;padding:12px 0;line-height:20px;font-weight:700;cursor:pointer}

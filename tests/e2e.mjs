@@ -83,6 +83,56 @@ const jobs = {
     assert.ok(await page.evaluate(() => document.fonts.load('20px Bowlby').then((f) => f.length)));
     await snap('full-offline');
   }),
+  // a walk after dinner and a ride on a packed evening, written down afterwards
+  outing: () => phone('outing', async (page, snap) => {
+    const fits = async () => assert.ok(await page.evaluate(() => [document.documentElement, document.getElementById('outing')].every((x) => x.scrollWidth <= 390)), 'no sideways scroll');
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')).gigs);
+    const minutes = page.locator('#outminutes input'), kind = (v) => page.click(`#outkind label:has([value=${v}])`);
+    await page.click('#log');
+    assert.equal(await minutes.inputValue(), '20');
+    const ago = () => page.evaluate(() => (Date.now() - new Date(document.getElementById('outstart').value)) / 6e4);
+    assert.ok(Math.abs(await ago() - 20.5) <= 0.6, `${await ago()}`);
+    await kind('bike');
+    assert.equal(await minutes.inputValue(), '30');
+    assert.ok(Math.abs(await ago() - 30.5) <= 0.6); // the start follows the minutes until you touch it
+    assert.ok(await page.locator('#outfamily').isHidden() && await page.locator('#outeffort').isVisible());
+    await fits(); await snap('bike');
+    await kind('walk');
+    assert.ok(await page.locator('#outfamily').isVisible() && await page.locator('#outeffort').isHidden());
+    await page.click('#outminutes [data-by="1"]');
+    assert.equal(await minutes.inputValue(), '25');
+    await page.fill('#outkm', 'far'); await page.click('#outingform .big');
+    assert.match(await text(page, 'outnote'), /distance/);
+    await page.fill('#outkm', '1,5'); await page.click('#outfamily');
+    await fits(); await snap('walk');
+    await page.click('#outingform .big');
+    await page.waitForSelector('#outing', { state: 'hidden' });
+    assert.match(await text(page, 'rescued'), /on the shelf\. The room is 6\.3\u00b0 warmer/);
+    assert.match(await text(page, 'last'), /Last gig: (today|yesterday)/);
+    await fits(); await page.locator('#rescued').scrollIntoViewIfNeeded(); await snap('home');
+
+    await page.click('#log');
+    assert.equal(await page.locator('#outkm').inputValue(), ''); // a clean sheet every time
+    await kind('bike');
+    await page.fill('#outstart', '2099-01-01T08:00'); await page.click('#outingform .big');
+    assert.match(await text(page, 'outnote'), /isn.t over yet/);
+    await page.fill('#outstart', '2026-12-20T19:15');
+    await minutes.click(); await page.keyboard.type('45');
+    await page.click('#outeffort label:has([value=brutal])');
+    await page.click('#outingform .big');
+    await page.waitForSelector('#outing', { state: 'hidden' });
+    const [ride, walk] = await saved(); // the older one goes first
+    assert.deepEqual([ride.kind, ride.minutes, ride.seconds, ride.effort, ride.family, ride.moves, ride.reps], ['bike', 45, 2700, 'brutal', undefined, [], 0]);
+    assert.equal(ride.date, await page.evaluate(() => new Date('2026-12-20T19:15').toISOString()));
+    assert.deepEqual([walk.kind, walk.minutes, walk.km, walk.family], ['walk', 25, 1.5, true]);
+
+    await open(page, 'shelf');
+    const shelf = await text(page, 'records');
+    assert.match(shelf, /The Encore: .*25 min\s+1\.5 km, with the family/);
+    assert.match(shelf, /On Tour: .*45 min\s+felt brutal/);
+    assert.equal(await page.locator('#records [data-play], #records details').count(), 0);
+    await fits(); await snap('shelf');
+  }),
   // sore legs: pick areas, and whole body never mixes with them
   focus: () => phone('focus', async (page, snap) => {
     const on = () => page.locator('#focus :checked').evaluateAll((l) => l.map((x) => x.value).join());

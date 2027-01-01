@@ -1,5 +1,6 @@
 // Decides what you do today. No DOM, no audio: node --test covers all of it.
 import { MOVES, byId } from './moves.js';
+import { isOuting } from './outings.js';
 
 export function rng(seed) { // mulberry32
   let s = seed >>> 0;
@@ -105,6 +106,7 @@ function pickAreas({ focus, minutes, pool, fresh, last, rand }) {
 export const toppedUp = (plan) => plan.focus.length > 0 && plan.items.some((it) => !byId[it.id].works.some((a) => plan.focus.includes(a)));
 
 export function makePlan({ minutes = 15, place = 'gym', knee = 0, progress = {}, gigs = [], seed = 1, focus = [] }) {
+  gigs = gigs.filter((g) => !isOuting(g)); // a walk teaches the planner nothing
   const focused = focus.length > 0; // no areas picked means whole body
   const rand = rng(seed);
   const later = gigs.length >= 6; // the hard moves wait until you have a few gigs behind you
