@@ -1,0 +1,3 @@
+# The connector checks its own key, which isn't a Supabase login, so Supabase's check has to be off.
+[functions.claude]
+verify_jwt = false

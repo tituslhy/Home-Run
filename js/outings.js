@@ -1,4 +1,4 @@
-// Walks and gym-bike rides: written down afterwards, never played. No DOM: node --test covers all of it.
+// Walks and gym-bike rides: written down afterwards, never played. No DOM, because the Claude connector uses these rules too.
 import { OUTINGS } from './copy.js';
 
 export const EFFORTS = ['easy', 'good', 'brutal'];

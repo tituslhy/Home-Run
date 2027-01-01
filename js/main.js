@@ -12,6 +12,7 @@ import * as copy from './copy.js';
 import { clean, dropDraft, load, save, saveDraft, takeDraft } from './store.js';
 import { Account, connect } from './account.js';
 import { Nudges } from './nudges.js';
+import { ADDRESS, Claude } from './claude.js';
 import { isOuting, KM, makeOuting, MINUTES, problem, spokenOuting } from './outings.js';
 import { gigId, mergeGigs, same } from './sync.js';
 
@@ -1001,6 +1002,53 @@ $('nudgehour').onchange = async (e) => {
   const result = await nudges.setHour(+e.target.value);
   if (result === 'ok') hourWas = e.target.value; else e.target.value = hourWas;
   $('nudgenote').textContent = NUDGE[result];
+};
+
+// -- letting Claude in: a key that is shown once and kept nowhere ---------------------------------------------
+const claude = new Claude({ client });
+const CLAUDE = {
+  ok: 'On. Claude can read your workouts, and add walks and rides. It can\'t change or delete anything.',
+  off: 'Off. If you turn it on, the Claude app can read your workouts, and add walks and rides. It can\'t change or delete anything.',
+  signin: 'Log in again first, then try this.',
+  offline: 'No signal, so I can\'t switch this on. Try again later.',
+  error: 'That didn\'t work. Try again in a minute.',
+  unsure: 'I can\'t check this without a signal. Try again later.',
+  still: 'That didn\'t work, so Claude can still get in. Try again when you have a signal.',
+  stillin: 'Claude can still get in. Log in again first, then switch this off.',
+};
+function showClaude(on, note, key = '') {
+  $('claudeon').checked = on;
+  $('claudenote').textContent = CLAUDE[note];
+  $('claudesecret').value = key;
+  $('claudekey').hidden = !key;
+  for (const b of $('claudekey').querySelectorAll('[data-copy]')) b.textContent = b.dataset.copy === 'claudeurl' ? 'Copy address' : 'Copy key';
+}
+let asked = 0; // a slow answer must not wipe a key that is on the screen
+async function renderClaude() {
+  const mine = ++asked;
+  $('claude').hidden = embedded;
+  $('claudeurl').value = ADDRESS;
+  $('claudeon').disabled = true;
+  const { on, why } = await claude.state();
+  if (mine !== asked) return;
+  $('claudeon').disabled = !!why;
+  showClaude(on, why ?? (on ? 'ok' : 'off'));
+}
+document.querySelector('[data-open=settings]').addEventListener('click', renderClaude);
+$('settings').addEventListener('close', () => { asked++; $('claudesecret').value = ''; $('claudekey').hidden = true; });
+$('claudeon').onchange = async (e) => {
+  const want = e.target.checked, mine = ++asked;
+  e.target.disabled = true;
+  const { result, key } = want ? await claude.on() : { result: await claude.off() };
+  e.target.disabled = false;
+  if (mine !== asked) return; // Backstage was closed meanwhile, so the key is gone: off and on again makes a new one
+  if (want) showClaude(result === 'ok', result, key);
+  else showClaude(result !== 'ok', result === 'ok' ? 'off' : result === 'signin' ? 'stillin' : 'still');
+};
+$('claudekey').onclick = async (e) => {
+  const box = $(e.target.dataset.copy ?? '');
+  if (!box) return;
+  try { await navigator.clipboard.writeText(box.value); e.target.textContent = 'Copied'; } catch { box.select(); e.target.textContent = 'Copy it by hand'; }
 };
 
 const cutOff = takeDraft(); // the phone closed the app halfway through a gig
