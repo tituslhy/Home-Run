@@ -8,10 +8,10 @@ import { fromText, getStats, getWorkouts, gigsFrom, keyIn, Mistake, MOST, outing
 
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 1, idle_timeout: 20, connect_timeout: 10 });
 type Tx = postgres.TransactionSql;
-type Who = { owner: string; tz: string };
+type Who = { owner: string; tz: string; reader: boolean };
 
 /** Everything about a person happens in here, as a role that can read and add but never change or delete. */
-const asClaude = <T>({ owner }: Who, work: (tx: Tx) => Promise<T>) => sql.begin(async (tx) => {
+const asClaude = <T>({ owner, reader }: Who, work: (tx: Tx) => Promise<T>) => sql.begin(reader ? 'read only' : '', async (tx) => {
   await tx`set local role claude_connector`;
   await tx`select set_config('dadband.owner', ${owner}, true)`;
   return await work(tx);
@@ -64,6 +64,8 @@ function build(who: Who) {
     return getStats(await allGigs(tx, who), profile?.details, args, when);
   })));
 
+  if (who.reader) return server; // a key that only reads is never even offered a way to add
+
   server.registerTool('log_outing', {
     title: 'Log a walk or a gym-bike ride',
     description: 'Saves one walk or gym-bike ride that already happened. Only these two: gym and home workouts are recorded in the app, where the person follows the exercises. Nothing can be changed or deleted from here, so check the details with the person if anything is unclear. Without a date and time it assumes the workout just ended. The reply\'s status is "saved", "already_saved" (this request_id was used before, and it was kept once) or "possible_duplicate" (nothing was saved, because one of the same kind overlaps).',
@@ -102,11 +104,14 @@ Deno.serve(async (req) => {
   if (!key) return no();
   let row;
   try {
-    [row] = await sql`select user_id, tz from public.claude_keys where fingerprint = ${await fingerprint(key)}`; // every time, so switching off works at once
+    const print = await fingerprint(key);
+    // Every time, so switching off works at once. A key from reader_keys can only look.
+    [row] = await sql`select user_id, tz, false as reader from public.claude_keys where fingerprint = ${print}
+      union all select user_id, tz, true from public.reader_keys where fingerprint = ${print} limit 1`;
   } catch (e) {
     console.error('key check', (e as { code?: string })?.code ?? 'error');
     return new Response('Try again in a minute', { status: 503 });
   }
   if (!row) return no();
-  return mcp.fetch(req, { authInfo: { token: '', clientId: 'claude', scopes: [], extra: { owner: row.user_id, tz: zone(row.tz) } satisfies Who } });
+  return mcp.fetch(req, { authInfo: { token: '', clientId: 'claude', scopes: [], extra: { owner: row.user_id, tz: zone(row.tz), reader: row.reader } satisfies Who } });
 });

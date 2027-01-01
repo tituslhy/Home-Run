@@ -19,7 +19,7 @@
   <section class="poster">
     <canvas id="poster">A strong dad in a headband lifting a guitar to the sky, with his two girls cheering</canvas>
     <h1>Dad Band</h1>
-    <small id="version">v0.1.12</small>
+    <small id="version">v0.1.13</small>
     <div id="heat">
       <span class="now"><b id="deg"></b><span id="venue"></span></span>
       <span id="mood" aria-live="polite"></span>
@@ -119,6 +119,17 @@
         <label class="line"><span>Address</span><input id="claudeurl" readonly></label>
         <label class="line"><span>Key</span><input id="claudesecret" readonly autocomplete="off" spellcheck="false"></label>
         <div class="pair"><button type="button" class="quiet" data-copy="claudeurl">Copy address</button><button type="button" class="quiet" data-copy="claudesecret">Copy key</button></div>
+        <p class="small"><b>The key is shown only now.</b> If you lose it, switch this off and on again for a new one.</p>
+      </div>
+    </section>
+    <section id="reader" hidden>
+      <label class="row"><span>Let BellyAbs see my workouts</span><input type="checkbox" id="readeron"></label>
+      <p id="readernote" class="small" role="status"></p>
+      <div id="readerkey" hidden>
+        <p class="small">Save these two as secrets in BellyAbs's server, never in a chat.</p>
+        <label class="line"><span>Address</span><input id="readerurl" readonly></label>
+        <label class="line"><span>Key</span><input id="readersecret" readonly autocomplete="off" spellcheck="false"></label>
+        <div class="pair"><button type="button" class="quiet" data-copy="readerurl">Copy address</button><button type="button" class="quiet" data-copy="readersecret">Copy key</button></div>
         <p class="small"><b>The key is shown only now.</b> If you lose it, switch this off and on again for a new one.</p>
       </div>
     </section>

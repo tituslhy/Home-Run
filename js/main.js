@@ -1004,52 +1004,56 @@ $('nudgehour').onchange = async (e) => {
   $('nudgenote').textContent = NUDGE[result];
 };
 
-// -- letting Claude in: a key that is shown once and kept nowhere ---------------------------------------------
-const claude = new Claude({ client });
-const CLAUDE = {
-  ok: 'On. Claude can read your workouts, and add walks and rides. It can\'t change or delete anything.',
-  off: 'Off. If you turn it on, the Claude app can read your workouts, and add walks and rides. It can\'t change or delete anything.',
+// -- letting Claude (or BellyAbs) in: a key that is shown once and kept nowhere ---------------------------------
+const words = (who, can) => ({
+  ok: `On. ${who} can ${can} It can't change or delete anything.`,
+  off: `Off. If you turn it on, ${who} can ${can} It can't change or delete anything.`,
   signin: 'Log in again first, then try this.',
   offline: 'No signal, so I can\'t switch this on. Try again later.',
   error: 'That didn\'t work. Try again in a minute.',
   unsure: 'I can\'t check this without a signal. Try again later.',
-  still: 'That didn\'t work, so Claude can still get in. Try again when you have a signal.',
-  stillin: 'Claude can still get in. Log in again first, then switch this off.',
-};
-function showClaude(on, note, key = '') {
-  $('claudeon').checked = on;
-  $('claudenote').textContent = CLAUDE[note];
-  $('claudesecret').value = key;
-  $('claudekey').hidden = !key;
-  for (const b of $('claudekey').querySelectorAll('[data-copy]')) b.textContent = b.dataset.copy === 'claudeurl' ? 'Copy address' : 'Copy key';
+  still: `That didn't work, so ${who} can still get in. Try again when you have a signal.`,
+  stillin: `${who} can still get in. Log in again first, then switch this off.`,
+});
+/** One switch in Backstage. `id` names its elements, and `door` makes and removes its key. */
+function letIn(id, door, says) {
+  const on = $(`${id}on`), box = $(`${id}key`), secret = $(`${id}secret`);
+  let asked = 0; // a slow answer must not wipe a key that is on the screen
+  const show = (checked, note, key = '') => {
+    on.checked = checked;
+    $(`${id}note`).textContent = says[note];
+    secret.value = key;
+    box.hidden = !key;
+    for (const b of box.querySelectorAll('[data-copy]')) b.textContent = b.dataset.copy === `${id}url` ? 'Copy address' : 'Copy key';
+  };
+  document.querySelector('[data-open=settings]').addEventListener('click', async () => {
+    const mine = ++asked;
+    $(id).hidden = embedded;
+    $(`${id}url`).value = ADDRESS;
+    on.disabled = true;
+    const { on: is, why } = await door.state();
+    if (mine !== asked) return;
+    on.disabled = !!why;
+    show(is, why ?? (is ? 'ok' : 'off'));
+  });
+  $('settings').addEventListener('close', () => { asked++; secret.value = ''; box.hidden = true; });
+  on.onchange = async () => {
+    const want = on.checked, mine = ++asked;
+    on.disabled = true;
+    const { result, key } = want ? await door.on() : { result: await door.off() };
+    on.disabled = false;
+    if (mine !== asked) return; // Backstage was closed meanwhile, so the key is gone: off and on again makes a new one
+    if (want) show(result === 'ok', result, key);
+    else show(result !== 'ok', result === 'ok' ? 'off' : result === 'signin' ? 'stillin' : 'still');
+  };
+  box.onclick = async (e) => {
+    const field = $(e.target.dataset.copy ?? '');
+    if (!field) return;
+    try { await navigator.clipboard.writeText(field.value); e.target.textContent = 'Copied'; } catch { field.select(); e.target.textContent = 'Copy it by hand'; }
+  };
 }
-let asked = 0; // a slow answer must not wipe a key that is on the screen
-async function renderClaude() {
-  const mine = ++asked;
-  $('claude').hidden = embedded;
-  $('claudeurl').value = ADDRESS;
-  $('claudeon').disabled = true;
-  const { on, why } = await claude.state();
-  if (mine !== asked) return;
-  $('claudeon').disabled = !!why;
-  showClaude(on, why ?? (on ? 'ok' : 'off'));
-}
-document.querySelector('[data-open=settings]').addEventListener('click', renderClaude);
-$('settings').addEventListener('close', () => { asked++; $('claudesecret').value = ''; $('claudekey').hidden = true; });
-$('claudeon').onchange = async (e) => {
-  const want = e.target.checked, mine = ++asked;
-  e.target.disabled = true;
-  const { result, key } = want ? await claude.on() : { result: await claude.off() };
-  e.target.disabled = false;
-  if (mine !== asked) return; // Backstage was closed meanwhile, so the key is gone: off and on again makes a new one
-  if (want) showClaude(result === 'ok', result, key);
-  else showClaude(result !== 'ok', result === 'ok' ? 'off' : result === 'signin' ? 'stillin' : 'still');
-};
-$('claudekey').onclick = async (e) => {
-  const box = $(e.target.dataset.copy ?? '');
-  if (!box) return;
-  try { await navigator.clipboard.writeText(box.value); e.target.textContent = 'Copied'; } catch { box.select(); e.target.textContent = 'Copy it by hand'; }
-};
+letIn('claude', new Claude({ client }), words('Claude', 'read your workouts, and add walks and rides.'));
+letIn('reader', new Claude({ client, table: 'reader_keys' }), words('BellyAbs', 'see your workouts.'));
 
 const cutOff = takeDraft(); // the phone closed the app halfway through a gig
 if (cutOff) {
