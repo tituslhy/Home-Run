@@ -171,7 +171,7 @@ summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:p
 #count{grid-row:3;grid-column:1;align-self:start;margin-top:6px;position:relative;text-align:center;font-size:clamp(92px,28vw,150px);color:var(--yellow);pointer-events:none;line-height:.9;font-variant-numeric:tabular-nums}
 #count small{display:block;font:800 17px/1.4 Figtree,sans-serif;color:var(--white)}
 .words{grid-row:4;text-align:center;min-height:96px}
-#cue{font-size:18px;font-weight:600;margin:8px auto 0;max-width:34ch;text-wrap:balance}
+#cue{display:block;font-size:18px;font-weight:600;margin:8px auto 0;max-width:34ch;text-wrap:balance}
 #watch{font-size:16px;font-weight:700;color:var(--yellow);margin:6px auto 0;max-width:36ch;text-wrap:balance}
 #watch:empty{display:none}
 #turn{grid-row:3;grid-column:1;align-self:end;justify-self:end;position:relative;display:flex;align-items:center;gap:7px;min-height:44px;padding:6px 14px;margin:0 max(0px,calc(50% - 280px)) 4px 0;border:0;border-radius:99px;background:rgba(23,7,32,.72);color:var(--white);font:700 15px Figtree,sans-serif;cursor:pointer}

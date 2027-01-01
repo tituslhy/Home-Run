@@ -356,14 +356,21 @@ function openFix(r, id) {
   $('fix').showModal();
   $('fix').scrollTop = 0;
 }
+function repUnit(m) {
+  if (m.hold) return 'seconds';
+  return m.sides ? 'reps a side' : 'reps';
+}
 function renderFix() {
   const { sets, bestOnly } = fix, m = byId[fix.id];
-  $('fixnote').textContent = bestOnly ? 'This gig only kept your best set.' : m.kg && sets.length > 1 ? 'A new weight carries on to the sets after it.' : '';
+  const weightNote = m.kg && sets.length > 1 ? 'A new weight carries on to the sets after it.' : '';
+  $('fixnote').textContent = bestOnly ? 'This gig only kept your best set.' : weightNote;
   const step = (key, unit) => `<div class="step" data-key="${key}"><button type="button" data-by="-1" aria-label="Less">&minus;</button><label><input inputmode="${key === 'kg' ? 'decimal' : 'numeric'}" autocomplete="off" enterkeyhint="done"><span>${unit}</span></label><button type="button" data-by="1" aria-label="More">+</button></div>`;
+  const weightUnit = m.pair ? 'kg a hand' : 'kg';
+  const fields = step('reps', repUnit(m)) + (m.kg ? step('kg', weightUnit) : '');
   $('fixsets').innerHTML = sets.map((_, i) => {
     const title = bestOnly && !i ? 'Best set' : `Set ${i + 1}`;
     const remove = sets.length > 1 && (!bestOnly || i) ? `<button type="button" data-remove aria-label="Remove set ${i + 1}">Remove</button>` : '';
-    return `<li data-set="${i}"><div class="sethead"><b>${title}</b>${remove}</div><div class="did">${step('reps', m.hold ? 'seconds' : m.sides ? 'reps a side' : 'reps')}${m.kg ? step('kg', m.pair ? 'kg a hand' : 'kg') : ''}</div></li>`;
+    return `<li data-set="${i}"><div class="sethead"><b>${title}</b>${remove}</div><div class="did">${fields}</div></li>`;
   }).join('');
   showFix();
 }
@@ -397,7 +404,7 @@ $('fixsets').addEventListener('focusout', (e) => {
   showFix();
 });
 $('fixsets').onclick = (e) => {
-  if (e.target.hasAttribute('data-remove')) {
+  if (e.target.dataset.remove !== undefined) {
     fix.sets.splice(+e.target.closest('li').dataset.set, 1);
     renderFix();
     return;
@@ -644,7 +651,7 @@ function showDid() {
   $('extras').hidden = !gig.session.canAddSet;
   $('removeset').hidden = !e.extra;
   for (const [box, unit, less, more] of [
-    ['didreps', m.hold ? 'seconds' : m.sides ? 'reps a side' : 'reps', 'Less', 'More'],
+    ['didreps', repUnit(m), 'Less', 'More'],
     ['didkg', m.pair ? 'kg a hand' : 'kg', 'Lighter', 'Heavier'],
   ]) {
     const input = $(box).querySelector('input'), [down, up] = $(box).querySelectorAll('button');

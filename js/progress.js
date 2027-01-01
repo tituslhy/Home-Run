@@ -152,18 +152,27 @@ export function setsOf(g, id) {
   const list = itsSets(g, id), best = g.best?.[id];
   return (list.length ? list : kept(id, best) ? [best] : []).map((s) => ({ reps: shownReps(id, s, g.bpm), kg: Number(s.kg) || 0 }));
 }
-/** The same state with one move of a saved gig corrected: `list` is setsOf() with other numbers in it. */
-export function amend(state, gig, id, list, now = new Date().toISOString()) {
-  const m = byId[id], was = setsOf(gig, id), real = itsSets(gig, id), old = real.length ? [...real] : [gig.best[id]];
-  if (!list.length) return state;
-  // Older drafts only kept the actual count for the whole workout. Recover the
-  // missing side from the remainder only when every other set is accounted for.
-  const cut = old.findIndex((s) => s.open && s.total === undefined);
-  if (m.sides && cut >= 0 && real.length && !gig.sets.some((s) => s?.bestOnly || (s?.open && s !== real[cut]))) {
-    const others = gig.sets.reduce((n, s) => s === real[cut] ? n : n + (s?.total ?? s?.reps * (byId[s?.id]?.sides ? 2 : 1)), 0);
-    const total = gig.reps - others;
-    if (total >= old[cut].reps && total < old[cut].reps * 2) old[cut] = { ...old[cut], total };
-  }
+
+// Older drafts only kept the actual count for the whole workout. Recover the
+// missing side from the remainder only when every other set is accounted for.
+function originalSets(gig, id, real) {
+  if (!real.length) return [gig.best[id]];
+  if (!byId[id].sides) return real;
+  const cut = real.find((s) => s.open && s.total === undefined);
+  if (!cut || gig.sets.some((s) => s?.bestOnly || (s?.open && s !== cut))) return real;
+
+  const others = gig.sets.filter((s) => s !== cut).reduce((n, s) => {
+    const sides = byId[s?.id]?.sides ? 2 : 1;
+    return n + (s?.total ?? s?.reps * sides);
+  }, 0);
+  const total = gig.reps - others;
+  if (total < cut.reps || total >= cut.reps * 2 || !Number.isFinite(total)) return real;
+  return real.map((s) => s === cut ? { ...s, total } : s);
+}
+
+// A hold is edited in seconds, but its plan and workout total are in bars.
+function correctedSets(gig, id, old, list) {
+  const m = byId[id], was = setsOf(gig, id);
   const fixed = [];
   for (const [i, { reps, kg, source = i, copyOf }] of list.entries()) {
     const next = { ...old[source], id, kg };
@@ -178,7 +187,15 @@ export function amend(state, gig, id, list, now = new Date().toISOString()) {
     }
     fixed.push(next);
   }
-  const top = fixed.reduce((a, b) => (better(a, b) ? b : a));
+  return fixed;
+}
+
+/** The same state with one move of a saved gig corrected: `list` is setsOf() with other numbers in it. */
+export function amend(state, gig, id, list, now = new Date().toISOString()) {
+  if (!list.length) return state;
+  const m = byId[id], real = itsSets(gig, id), old = originalSets(gig, id, real);
+  const fixed = correctedSets(gig, id, old, list);
+  const top = fixed.reduce((a, b) => (better(a, b) ? b : a), fixed[0]);
   const next = { ...gig, best: { ...gig.best, [id]: { reps: top.reps, kg: top.kg } }, edited: now };
   const volume = (sets) => sets.reduce((n, s) => n + (s.total ?? s.reps * (m.sides ? 2 : 1)), 0);
   next.reps = gig.reps + volume(fixed) - volume(old);

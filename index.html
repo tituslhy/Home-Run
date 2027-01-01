@@ -156,9 +156,9 @@
   <div class="stage" aria-hidden="true"><canvas id="stage"></canvas></div>
   <button id="turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg><b></b></button>
   <div id="count" aria-live="off"></div>
-  <div class="words"><p id="upnext" hidden>Up next</p><h2 id="what">Get ready</h2><p id="cue" role="status"></p><p id="watch"></p></div>
+  <div class="words"><p id="upnext" hidden>Up next</p><h2 id="what">Get ready</h2><output id="cue"></output><p id="watch"></p></div>
   <section id="feel" aria-labelledby="asked" hidden>
-    <h3 id="asked" aria-live="polite"></h3>
+    <h3 id="asked" aria-live="polite">Just done</h3>
     <div class="did">
       <div class="step" id="didreps"><button type="button" data-by="-1">&minus;</button><label><input inputmode="numeric" autocomplete="off" enterkeyhint="done"><span>reps</span></label><button type="button" data-by="1">+</button></div>
       <div class="step" id="didkg"><button type="button" data-by="-1">&minus;</button><label><input inputmode="decimal" autocomplete="off" enterkeyhint="done"><span>kg</span></label><button type="button" data-by="1">+</button></div>

@@ -125,7 +125,7 @@ export class Session {
     const m = byId[entry.id];
     if (reps !== undefined) {
       if (m.hold) entry.seconds = reps;
-      entry.reps = m.hold ? (reps ? Math.max(1, Math.round(reps / barSeconds(this.plan.bpm))) : 0) : reps;
+      entry.reps = m.hold && reps ? Math.max(1, Math.round(reps / barSeconds(this.plan.bpm))) : reps;
       entry.total = entry.reps * (m.sides ? 2 : 1);
     }
     if (kg !== undefined && m.kg) { // you have that weight in your hands now, so the next sets use it too

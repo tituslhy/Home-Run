@@ -16,8 +16,15 @@ export function ratingsOf(g) {
   return Object.fromEntries(g.moves.map((id, i) => [id, g.feels[i]]));
 }
 
+// The summary may include a partial set. Use it only for moves with no set log.
+function completedSet(g, id) {
+  const logged = Array.isArray(g.sets) && g.sets.some((s) => s?.id === id);
+  const set = logged ? did(g.sets, id) : g.best?.[id];
+  if (!Number.isFinite(set?.reps) || set.reps <= 0 || set.open || !Number.isFinite(set.kg ?? 0)) return null;
+  return set;
+}
+
 /** The latest completed work for each move supplies its whole target, including effort.
- * A partial set can appear in best, so only use best when the move has no set log.
  * The seed breaks ties when two workouts have exactly the same start time. */
 export function targetsFrom(gigs) {
   const result = {};
@@ -26,9 +33,8 @@ export function targetsFrom(gigs) {
     const ratings = ratingsOf(g);
     for (const id of g.moves) {
       if (Object.hasOwn(result, id) || !Object.hasOwn(byId, id) || !byId[id].reps) continue;
-      const move = byId[id], logged = Array.isArray(g.sets) && g.sets.some((s) => s?.id === id);
-      const set = logged ? did(g.sets, id) : g.best?.[id];
-      if (!Number.isFinite(set?.reps) || set.reps <= 0 || set.open || !Number.isFinite(set.kg ?? 0)) continue;
+      const move = byId[id], set = completedSet(g, id);
+      if (!set) continue;
       const effort = ratings?.[id], progress = { [id]: set };
       result[id] = effort ? adapt(move, progress, effort)[id] : target(move, progress);
     }
