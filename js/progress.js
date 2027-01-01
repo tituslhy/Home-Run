@@ -173,9 +173,9 @@ function originalSets(gig, id, real) {
 // A hold is edited in seconds, but its plan and workout total are in bars.
 function correctedSets(gig, id, old, list) {
   const m = byId[id], was = setsOf(gig, id);
-  const fixed = [];
+  const fixed = [], planned = old.filter((s) => !s.extra).length;
   for (const [i, { reps, kg, source = i, copyOf }] of list.entries()) {
-    const next = { ...old[source], id, kg };
+    const next = { ...old[source], id, kg, ...(!old[source] && i >= planned && { extra: true }) }; // one that replaces a planned set is not extra
     if (reps !== was[source]?.reps) {
       delete next.total; // a new per-side count supersedes the exact count at cutoff
       if (m.hold) {

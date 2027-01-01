@@ -374,6 +374,7 @@ function renderFix() {
   }).join('');
   showFix();
 }
+const typed = () => { if (document.activeElement.matches('#fixsets input')) document.activeElement.blur(); }; // counts what you were typing: iPhones keep the keyboard up when you tap a button
 // Rebuilding the rows must never discard a typo in a set you are keeping.
 function checkFix(removing) {
   const bad = [...$('fixsets').querySelectorAll('[aria-invalid=true]')].find((input) => !removing?.contains(input));
@@ -383,6 +384,7 @@ function checkFix(removing) {
   return false;
 }
 $('fixadd').onclick = () => {
+  typed();
   if (!checkFix()) return;
   const { reps, kg, source, copyOf } = fix.sets.at(-1);
   fix.sets.push({ reps, kg, source: -1, copyOf: copyOf ?? source });
@@ -416,6 +418,7 @@ $('fixsets').addEventListener('focusout', (e) => {
 });
 $('fixsets').onclick = (e) => {
   if (e.target.matches('input[aria-invalid=true]')) { e.target.select(); return; }
+  if (e.target.matches('button')) typed();
   if (e.target.dataset.remove !== undefined) {
     const row = e.target.closest('li');
     if (!checkFix(row)) return;
@@ -432,7 +435,7 @@ $('fixsets').onclick = (e) => {
 };
 $('fixform').onsubmit = (e) => {
   e.preventDefault();
-  if (document.activeElement.matches('#fixsets input')) document.activeElement.blur(); // counts what you were typing
+  typed();
   if (!checkFix()) return;
   const r = state.gigs.find((g) => gigId(g) === fix.gig), was = r && setsOf(r, fix.id);
   // A replacement may have the same numbers as an interrupted set, but it is complete.

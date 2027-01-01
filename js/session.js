@@ -92,8 +92,8 @@ export class Session {
 
   // A one-sided stop cannot be reconstructed from the per-side number alone.
   get savedSets() {
-    return this.log.map(({ id, reps, kg, seconds, open, total }) => ({
-      id, reps, kg, ...(seconds !== undefined && { seconds }), ...(open && { open }),
+    return this.log.map(({ id, reps, kg, seconds, open, total, extra }) => ({
+      id, reps, kg, ...(seconds !== undefined && { seconds }), ...(open && { open }), ...(extra && { extra }),
       ...(byId[id].sides && total !== reps * 2 && { total }),
     }));
   }

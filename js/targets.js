@@ -1,9 +1,11 @@
 import { byId } from './moves.js';
 import { adapt, target } from './plan.js';
 
-/** What you did, for next time: the weight you ended on, and your best set at it. A set the gig ended in the middle of says nothing. */
+/** What you did, for next time: the weight you ended on, and your best set at it. A set the gig ended in the middle of says nothing,
+ * and neither does an extra set lighter than the planned ones: a cool-down is not a demotion. */
 export function did(sets, id) {
-  const list = (Array.isArray(sets) ? sets : []).filter((s) => s?.id === id && !s.open && s.reps > 0 && Number.isFinite(s.reps) && Number.isFinite(s.kg));
+  const all = (Array.isArray(sets) ? sets : []).filter((s) => s?.id === id && !s.open && s.reps > 0 && Number.isFinite(s.reps) && Number.isFinite(s.kg));
+  const planned = all.findLast((s) => !s.extra), list = planned ? all.filter((s) => !s.extra || s.kg >= planned.kg) : all;
   if (!list.length) return null;
   const { kg } = list.at(-1);
   return { reps: Math.max(...list.filter((s) => s.kg === kg).map((s) => s.reps)), kg };

@@ -379,6 +379,24 @@ const jobs = {
     assert.equal(s.gigs[0].reps, 137);
     assert.equal(s.gigs[0].best.goblet.kg, 12.5);
   }),
+  // An iPhone keeps the keyboard up when you tap a button, so the box you were typing in never loses focus by itself.
+  keyboard: () => phone('keyboard', async (page) => {
+    const old = { date: '2026-12-31T05:00:00.000Z', title: 'Bend and Send', seed: 6, bpm: 92, layers: ['drums'], moves: ['hinge'], reps: 16, seconds: 1740, minutes: 25, place: 'gym', best: { hinge: { reps: 16, kg: 20 } }, sets: [{ id: 'hinge', reps: 16, kg: 20 }], feels: [] };
+    await page.evaluate((g) => localStorage.setItem('dadband.v1', JSON.stringify({ v: 2, gigs: [g] })), old);
+    await page.reload();
+    await open(page, 'shelf');
+    await page.click('[aria-label="Edit Dumbbell deadlift"]');
+    const box = (set) => page.locator(`[data-set="${set}"] [data-key=reps] input`), tap = (q) => page.locator(q).evaluate((b) => b.click()); // a tap that leaves the focus alone
+    const reps = () => page.locator('#fixsets [data-key=reps] input').evaluateAll((all) => all.map((x) => x.value));
+    await box(0).click(); await page.keyboard.type('8'); await tap('#fixadd');
+    assert.deepEqual(await reps(), ['8', '8']);
+    await box(0).click(); await page.keyboard.type('11'); await tap('[data-set="1"] [data-key=reps] [data-by="1"]');
+    assert.deepEqual(await reps(), ['11', '9']);
+    await box(0).click(); await page.keyboard.type('12'); await tap('[data-set="1"] [data-remove]');
+    assert.deepEqual(await reps(), ['12']);
+    await box(0).click(); await page.keyboard.type('999'); await tap('#fixadd');
+    assert.deepEqual(await reps(), ['999']); // a typo stays where you can see it
+  }),
   // you did something other than what it said
   honest: () => phone('honest', async (page, snap) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -443,7 +461,7 @@ const jobs = {
     await page.click('#pause'); await page.click('#leave');
     await page.waitForSelector('#encore:not([hidden])');
     const { gigs, progress } = await page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')));
-    assert.deepEqual(gigs[0].sets, [{ id: 'hinge', reps: 10, kg: 12.5 }, { id: 'hinge', reps: 8, kg: 12.5 }, { id: 'hinge', reps: 8, kg: 12.5 }]);
+    assert.deepEqual(gigs[0].sets, [{ id: 'hinge', reps: 10, kg: 12.5 }, { id: 'hinge', reps: 8, kg: 12.5 }, { id: 'hinge', reps: 8, kg: 12.5, extra: true }]);
     assert.equal(gigs[0].reps, 26);
     assert.deepEqual(gigs[0].feels, ['good']);
     assert.deepEqual(gigs[0].ratings, { hinge: 'good' });

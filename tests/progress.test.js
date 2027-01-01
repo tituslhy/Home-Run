@@ -493,3 +493,35 @@ test('removing an interrupted set subtracts only the side actually done, even in
     assert.equal(changed.progress.sidelift.reps, 8);
   }
 });
+
+test('a lighter extra set never lowers the weight for next time', () => {
+  const set = (reps, kg, extra) => ({ id: 'hinge', reps, kg, ...(extra && { extra }) });
+  const planned = [set(10, 20), set(10, 20)];
+  assert.deepEqual(did([...planned, set(12, 10, true)], 'hinge'), { reps: 10, kg: 20 });
+  assert.deepEqual(did([...planned, set(9, 25, true), set(12, 10, true)], 'hinge'), { reps: 9, kg: 25 }); // only the lighter one is ignored
+  assert.deepEqual(did([...planned, set(12, 20, true)], 'hinge'), { reps: 12, kg: 20 }); // as heavy: more reps count
+  assert.deepEqual(did([...planned, set(9, 25, true)], 'hinge'), { reps: 9, kg: 25 }); // heavier counts as well
+  assert.deepEqual(did([...planned, set(12, 10)], 'hinge'), { reps: 12, kg: 10 }); // a planned set you went lighter on still does
+  assert.deepEqual(did([{ ...set(10, 20), open: true }, set(12, 10, true)], 'hinge'), { reps: 12, kg: 10 }); // all there is to go on
+});
+
+test('a set added to a saved gig is extra, but one that replaces a set is not', () => {
+  const sets = [{ id: 'hinge', reps: 10, kg: 20 }, { id: 'hinge', reps: 10, kg: 20 }];
+  const g = gig(MON, 8, { moves: ['hinge'], reps: 20, best: { hinge: { reps: 10, kg: 20 } }, sets, feels: [] });
+  const state = { gigs: [g], progress: {} }, now = { reps: 10, kg: 20 }, light = { reps: 12, kg: 10, source: -1, copyOf: 1 };
+  const added = amend(state, g, 'hinge', [now, now, light]);
+  assert.deepEqual(added.gigs[0].sets.map((s) => !!s.extra), [false, false, true]);
+  assert.deepEqual(added.progress.hinge, { reps: 10, kg: 20 });
+  const again = amend(added, added.gigs[0], 'hinge', [now, now, { reps: 13, kg: 10 }]); // edited later, still extra
+  assert.deepEqual(again.progress.hinge, { reps: 10, kg: 20 });
+  const swapped = amend(state, g, 'hinge', [{ ...now, source: 0 }, light]);
+  assert.deepEqual(swapped.progress.hinge, { reps: 12, kg: 10 });
+});
+
+test('an extra set from the gig is saved as one', () => {
+  const s = new Session(makePlan({ minutes: 8, seed: 3 }));
+  s.log.push({ id: 'hinge', item: 0, reps: 10, kg: 20, total: 10, open: false });
+  s.at = s.steps.findIndex((x) => x.type === 'cool');
+  s.addSet();
+  assert.deepEqual(s.savedSets, [{ id: 'hinge', reps: 10, kg: 20 }, { id: 'hinge', reps: 10, kg: 20, extra: true }]);
+});
