@@ -1,5 +1,6 @@
 // What is already happening before anyone can see it. No DOM: node --test covers all of it.
 import { byId } from './moves.js';
+import { isOuting } from './outings.js';
 import { adapt, allReps, makePlan, rng, target } from './plan.js';
 import { daysSince } from './store.js';
 
@@ -9,7 +10,8 @@ export const VENUES = ['Garage', 'Corner pub', 'Town hall', 'Night market', 'Are
 
 /** Minutes a gig counts for. A phone left on pause overnight doesn't get you to the stadium. */
 const minutesOf = (g) => Math.max(0, Math.min(Number(g.minutes) || 25, (Number(g.seconds) || 0) / 60));
-export const heatOf = (g) => minutesOf(g) * PER_MINUTE;
+export const heatOf = (g) => minutesOf(g) * (isOuting(g) ? PER_MINUTE / 2 : PER_MINUTE); // a walk warms the room too, at half speed
+const played = (gigs) => gigs.filter((g) => !isOuting(g)); // the ones with exercises in them
 
 /** Which room you are playing, and how hot it is. It only ever goes up. */
 export const room = (gigs) => roomAt(gigs.reduce((t, g) => t + heatOf(g), 0));
@@ -20,7 +22,8 @@ export function roomAt(heat) {
 }
 
 /** A length worth doing today: about 30 minutes a week, spread over the days that are left. */
-export function suggest({ gigs, knee = 0, place = 'gym', now = new Date() }) {
+export function suggest({ gigs: all, knee = 0, place = 'gym', now = new Date() }) {
+  const gigs = played(all); // a walk never replaces the strength work
   const since = (now.getDay() + 6) % 7; // days since Monday
   const ago = gigs.map((g) => daysSince(g.date, now));
   const week = gigs.filter((_, i) => ago[i] >= 0 && ago[i] <= since);
@@ -41,7 +44,7 @@ export function suggest({ gigs, knee = 0, place = 'gym', now = new Date() }) {
 export function lastGig(gigs, now = new Date()) {
   if (!gigs.length) return null;
   const g = gigs.reduce((a, b) => (Date.parse(b.date) > Date.parse(a.date) ? b : a));
-  return { date: g.date, days: Math.max(0, daysSince(g.date, now)), legs: g.moves.some((id) => byId[id]?.works.includes('legs')) };
+  return { date: g.date, days: Math.max(0, daysSince(g.date, now)), legs: g.kind === 'bike' || g.moves.some((id) => byId[id]?.works.includes('legs')), ...(isOuting(g) && { outing: true }) };
 }
 
 /** Holds are counted in bars, and a bar is longer in a slow song. */
@@ -85,26 +88,26 @@ const middle = (list, order) => list.sort(order)[Math.floor(list.length * 0.4)];
 /** Plays the next four weeks many times over with the real planner, at your real pace, and
  *  reports a result just under the middle one, so you beat it more often than you miss it. Changes nothing. */
 export function forecast({ prefs, knee = 0, progress = {}, gigs = [], now = new Date(), seed = 1 }) {
-  const rand = rng(seed);
-  const recent = gigs.filter((g) => { const d = daysSince(g.date, now); return d >= 0 && d < 14; });
+  const rand = rng(seed), strength = played(gigs); // your pace, how it felt and how long you've trained. The room counts everything
+  const recent = strength.filter((g) => { const d = daysSince(g.date, now); return d >= 0 && d < 14; });
   const perWeek = Math.max(2, Math.min(7, Math.round(recent.length / 2)));
-  const said = gigs.slice(-10).flatMap((g) => (Array.isArray(g.feels) ? g.feels : []));
+  const said = strength.slice(-10).flatMap((g) => (Array.isArray(g.feels) ? g.feels : []));
   const share = (feel, guess) => (said.filter((f) => f === feel).length + guess * 10) / (said.length + 10); // cautious until it knows you
   const easy = share('easy', 0.3), brutal = share('brutal', 0.1);
   const seen = new Set();
-  let played;
+  let ahead;
   const runs = Array.from({ length: RUNS }, () => {
     let later = progress, reps = 0;
-    played = [...gigs];
+    ahead = [...gigs];
     for (let i = 0; i < perWeek * 4; i++) {
-      const plan = makePlan({ ...prefs, knee, progress: later, gigs: played, seed: Math.floor(rand() * 1e9) });
+      const plan = makePlan({ ...prefs, knee, progress: later, gigs: ahead, seed: Math.floor(rand() * 1e9) });
       for (const it of plan.items) {
         const r = rand();
         reps += allReps(it);
         seen.add(it.id);
         later = adapt(byId[it.id], later, r < easy ? 'easy' : r > 1 - brutal ? 'brutal' : 'good');
       }
-      played.push({ moves: plan.items.map((it) => it.id), minutes: plan.minutes, seconds: plan.minutes * 60 });
+      ahead.push({ moves: plan.items.map((it) => it.id), minutes: plan.minutes, seconds: plan.minutes * 60 });
     }
     return { later, reps };
   });
@@ -112,10 +115,10 @@ export function forecast({ prefs, knee = 0, progress = {}, gigs = [], now = new 
   const likely = (id) => middle(runs.map((r) => target(byId[id], r.later)), (a, b) => a.kg - b.kg || a.reps - b.reps);
   const date = new Date(now);
   date.setDate(date.getDate() + 28);
-  const first = gigs.reduce((most, g) => Math.max(most, daysSince(g.date, now)), 0);
+  const first = strength.reduce((most, g) => Math.max(most, daysSince(g.date, now)), 0);
   const weeks = first / 7 + 4;
   return {
-    made: now.toISOString(), date: date.toISOString(), room: room(played), reps, perWeek,
+    made: now.toISOString(), date: date.toISOString(), room: room(ahead), reps, perWeek,
     best: biggest([...seen].map((id) => ({ id, from: target(byId[id], progress), to: likely(id) }))),
     body: BODY[weeks >= 8 ? 2 : weeks > 4.5 ? 1 : 0],
   };

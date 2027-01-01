@@ -19,7 +19,7 @@
   <section class="poster">
     <canvas id="poster">A strong dad in a headband lifting a guitar to the sky, with his two girls cheering</canvas>
     <h1>Dad Band</h1>
-    <small id="version">v0.1.10</small>
+    <small id="version">v0.1.11</small>
     <div id="heat">
       <span class="now"><b id="deg"></b><span id="venue"></span></span>
       <span id="mood" aria-live="polite"></span>
@@ -52,6 +52,7 @@
     <p id="rescued" role="status"></p>
     <p id="quote"></p>
     <button id="play" class="big">Turn up the heat</button>
+    <button id="log" class="quiet" data-open="outing">Log a walk or a ride</button>
     <nav aria-label="More">
       <button data-open="setlist">Setlist</button><button data-open="shelf" id="shelfbtn">Records</button><button data-open="settings">Backstage</button>
     </nav>
@@ -78,6 +79,23 @@
   <form class="in" id="fixform" novalidate>
     <p id="fixnote"></p>
     <ol id="fixsets"></ol>
+    <button class="big">Save</button>
+  </form>
+</dialog>
+<dialog id="outing" class="shelf" aria-labelledby="outing-title">
+  <div class="top"><h2 id="outing-title">What did you do?</h2><button class="icon" data-close autofocus aria-label="Close without saving">&times;</button></div>
+  <form class="in" id="outingform" novalidate>
+    <fieldset><legend class="sr">A walk or a ride</legend><div class="seg" id="outkind">
+      <label><input type="radio" name="outkind" value="walk"><span>Walk</span></label><label><input type="radio" name="outkind" value="bike"><span>Gym bike</span></label>
+    </div></fieldset>
+    <div class="step" id="outminutes"><button type="button" data-by="-1" aria-label="Shorter">&minus;</button><label><input inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="Minutes"><span>minutes</span></label><button type="button" data-by="1" aria-label="Longer">+</button></div>
+    <label class="line"><span>When did it start?</span><input type="datetime-local" id="outstart" required></label>
+    <fieldset id="outeffort"><legend>How did it feel?</legend><div class="seg">
+      <label><input type="radio" name="outeffort" value="easy"><span>Easy</span></label><label><input type="radio" name="outeffort" value="good"><span>Good</span></label><label><input type="radio" name="outeffort" value="brutal"><span>Brutal</span></label>
+    </div></fieldset>
+    <label class="row"><span>Distance in km</span><input id="outkm" placeholder="optional" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label>
+    <label class="row" id="outfamily"><span>The family came along</span><input type="checkbox" id="family"></label>
+    <p id="outnote" role="status"></p>
     <button class="big">Save</button>
   </form>
 </dialog>
