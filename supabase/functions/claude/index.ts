@@ -27,7 +27,7 @@ const day = z.iso.date().refine((d) => d >= '2000-01-01', 'Use a recent year');
 const number = <T extends z.ZodType>(rule: T) => z.preprocess(fromText, rule);
 
 function build(who: Who) {
-  const server = new McpServer({ name: 'dad-band', version: '1.0.0' }, { instructions });
+  const server = new McpServer({ name: 'dad-band', version: '1.0.0' }, { instructions: who.reader ? instructions.replace(/^You can add .*\n/m, 'This key can only look: nothing can be added, changed or deleted.\n') : instructions });
   /** Logs the tool's name and a code, because anything longer could quote a workout. */
   const answer = <A>(tool: string, work: (args: A, when: { tz: string; now: Date }) => Promise<unknown>) => async (args: A) => {
     try {
