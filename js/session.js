@@ -90,6 +90,14 @@ export class Session {
     }
   }
 
+  // A one-sided stop cannot be reconstructed from the per-side number alone.
+  get savedSets() {
+    return this.log.map(({ id, reps, kg, seconds, open, total }) => ({
+      id, reps, kg, ...(seconds !== undefined && { seconds }), ...(open && { open }),
+      ...(byId[id].sides && total !== reps * 2 && { total }),
+    }));
+  }
+
   // The ready screen for the next move and the cooldown still show the last set.
   get canAddSet() {
     const last = this.log.at(-1);

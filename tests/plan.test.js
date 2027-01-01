@@ -454,3 +454,16 @@ test('copying a hold keeps the counted bars even if the clock rounds up', () => 
   s.addSet();
   assert.deepEqual([s.reps, s.best.plank.reps], [26, 13]);
 });
+
+test('a workout stopped three reps into side one saves exactly three reps for that row', () => {
+  const s = gymGig({ id: 'sidelift', sets: 2, reps: 8, kg: 0 });
+  until(s, 'set');
+  until(s, 'rest');
+  until(s, 'set');
+  for (let i = 0; i < 3; i++) s.tick();
+  assert.equal(s.reps, 19);
+  assert.deepEqual(s.savedSets, [
+    { id: 'sidelift', reps: 8, kg: 0 },
+    { id: 'sidelift', reps: 3, kg: 0, total: 3, open: true },
+  ]);
+});

@@ -845,7 +845,7 @@ function recordNow() {
   return {
     date: new Date(gig.clock.began).toISOString(), title: gig.title, seed: p.seed, bpm: p.bpm, layers: s.layers.length ? [...s.layers] : ['drums'], moves: done, reps: s.reps,
     seconds: Math.round(gig.clock.seconds()), place: p.place, knee: p.knee,
-    minutes: p.minutes, best: { ...s.best }, sets: s.log.map(({ id, reps, kg, seconds, open }) => ({ id, reps, kg, ...(seconds !== undefined && { seconds }), ...(open && { open }) })), feels: done.map((id) => gig.feels[id]).filter(Boolean),
+    minutes: p.minutes, best: { ...s.best }, sets: s.savedSets, feels: done.map((id) => gig.feels[id]).filter(Boolean),
   };
 }
 function finish() {

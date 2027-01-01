@@ -154,12 +154,21 @@ export function setsOf(g, id) {
 }
 /** The same state with one move of a saved gig corrected: `list` is setsOf() with other numbers in it. */
 export function amend(state, gig, id, list, now = new Date().toISOString()) {
-  const m = byId[id], was = setsOf(gig, id), real = itsSets(gig, id), old = real.length ? real : [gig.best[id]];
+  const m = byId[id], was = setsOf(gig, id), real = itsSets(gig, id), old = real.length ? [...real] : [gig.best[id]];
   if (!list.length) return state;
+  // Older drafts only kept the actual count for the whole workout. Recover the
+  // missing side from the remainder only when every other set is accounted for.
+  const cut = old.findIndex((s) => s.open && s.total === undefined);
+  if (m.sides && cut >= 0 && real.length && !gig.sets.some((s) => s?.bestOnly || (s?.open && s !== real[cut]))) {
+    const others = gig.sets.reduce((n, s) => s === real[cut] ? n : n + (s?.total ?? s?.reps * (byId[s?.id]?.sides ? 2 : 1)), 0);
+    const total = gig.reps - others;
+    if (total >= old[cut].reps && total < old[cut].reps * 2) old[cut] = { ...old[cut], total };
+  }
   const fixed = [];
   for (const [i, { reps, kg, source = i, copyOf }] of list.entries()) {
     const next = { ...old[source], id, kg };
     if (reps !== was[source]?.reps) {
+      delete next.total; // a new per-side count supersedes the exact count at cutoff
       if (m.hold) {
         // Copy the original bar count even if the source row has since changed.
         const copy = !old[source] && (old[copyOf] ?? fixed.at(-1));

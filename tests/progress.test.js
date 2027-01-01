@@ -477,3 +477,19 @@ test('the workout order on disk cannot decide the winner for simultaneous moves'
   assert.deepEqual(first, second);
   assert.ok([10, 15].includes(first.bridge.reps));
 });
+
+test('removing an interrupted set subtracts only the side actually done, even in older saves', () => {
+  const full = { id: 'sidelift', reps: 8, kg: 0 };
+  for (const partial of [{ reps: 3, total: 3 }, { reps: 3 }, { reps: 8, total: 11 }, { reps: 8 }]) {
+    const cut = { ...full, ...partial, open: true };
+    const g = gig(MON, 8, { moves: ['sidelift'], sets: [full, cut], reps: partial.reps === 3 ? 19 : 27 });
+    const state = { gigs: [g], progress: {} };
+    const completed = amend(state, g, 'sidelift', [{ reps: 8, kg: 0 }]);
+    assert.equal(completed.gigs[0].reps, 16);
+    const extra = amend(state, g, 'sidelift', [...setsOf(g, 'sidelift'), { reps: 8, kg: 0 }]);
+    assert.equal(extra.gigs[0].reps, g.reps + 16);
+    const changed = amend(extra, extra.gigs[0], 'sidelift', [{ reps: 8, kg: 0 }, { reps: 5, kg: 0 }, { reps: 8, kg: 0 }]);
+    assert.equal(changed.gigs[0].reps, 42);
+    assert.equal(changed.progress.sidelift.reps, 8);
+  }
+});
