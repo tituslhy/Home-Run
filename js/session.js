@@ -90,12 +90,34 @@ export class Session {
     }
   }
 
+  // The ready screen for the next move and the cooldown still show the last set.
+  get canAddSet() {
+    const last = this.log.at(-1);
+    return !!last && !last.open && (this.step.type === 'cool' || (this.step.type === 'ready' && this.step.item > last.item));
+  }
+
+  addSet() {
+    if (!this.canAddSet) return;
+    const last = this.log.at(-1);
+    const extra = { ...last, extra: true };
+    this.log.push(extra);
+    // The clock rounds holds for display. Copy the original bars without converting back.
+    if (byId[last.id].sides) extra.total = extra.reps * 2;
+    this.tally();
+  }
+
+  removeSet() {
+    if (!this.canAddSet || !this.log.at(-1).extra) return;
+    this.log.pop();
+    this.tally();
+  }
+
   /** What you really did in a set. Reps are per side, and seconds for holds. */
   correct(entry, { reps, kg }) {
     const m = byId[entry.id];
     if (reps !== undefined) {
       if (m.hold) entry.seconds = reps;
-      entry.reps = m.hold ? Math.round(reps / barSeconds(this.plan.bpm)) : reps;
+      entry.reps = m.hold ? (reps ? Math.max(1, Math.round(reps / barSeconds(this.plan.bpm))) : 0) : reps;
       entry.total = entry.reps * (m.sides ? 2 : 1);
     }
     if (kg !== undefined && m.kg) { // you have that weight in your hands now, so the next sets use it too

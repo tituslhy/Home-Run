@@ -119,6 +119,9 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 #fixnote{margin:4px 0 10px}
 #fixnote:empty{display:none}
 #fixsets{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:14px}
+#fixsets .sethead{display:flex;align-items:center;justify-content:space-between}
+#fixsets [data-remove],#removeset{background:none;padding:8px;color:var(--pink);font-weight:700}
+#fixadd{width:100%;margin-bottom:14px}
 #fixsets .did{margin-top:6px}
 #fixsets .step{color:var(--white);min-width:0}
 #fixsets .step input{color:inherit}
@@ -174,8 +177,13 @@ summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:p
 #turn{grid-row:3;grid-column:1;align-self:end;justify-self:end;position:relative;display:flex;align-items:center;gap:7px;min-height:44px;padding:6px 14px;margin:0 max(0px,calc(50% - 280px)) 4px 0;border:0;border-radius:99px;background:rgba(23,7,32,.72);color:var(--white);font:700 15px Figtree,sans-serif;cursor:pointer}
 #turn[hidden]{display:none}
 #turn svg{width:18px;height:18px;fill:none;stroke:var(--yellow);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-#feel{grid-row:5;display:grid;gap:6px;text-align:center;font-weight:700;width:100%;max-width:460px;justify-self:center}
-#feel .seg{background:var(--plum)}
+#upnext{color:var(--yellow);font-size:15px;font-weight:800;margin-bottom:4px}
+#feel{grid-row:5;padding:12px;background:var(--plum);border-radius:20px;display:grid;gap:6px;text-align:center;font-weight:700;width:100%;max-width:460px;justify-self:center}
+#extras{display:flex;justify-content:center;gap:10px}
+#extras button{min-height:44px}
+#asked{margin:0 0 2px;font:800 17px/1.2 Figtree,sans-serif;text-wrap:balance;color:var(--white)}
+#feel .seg,#feel .step{background:var(--ink)}
+#feel .step{min-width:0}
 .did{display:flex;gap:8px}
 .step{flex:1;display:flex;align-items:center;background:var(--plum);border-radius:14px;padding:4px}
 .step button{flex:none;width:44px;min-height:46px;background:none;border-radius:10px;font-size:26px;line-height:1;font-weight:700}
@@ -190,6 +198,11 @@ summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:p
 /* A break has more to show, so the number shrinks to leave the dad some room. */
 .resting #count{font-size:clamp(48px,16vw,76px)}
 .resting .words{min-height:0}
+@media(max-height:740px){
+  #show.resting{gap:6px}
+  .resting #cue,.resting #watch{font-size:16px;margin-top:4px}
+  .resting #feel{padding:8px;gap:4px}
+}
 #feel .on{background:var(--yellow);color:var(--ink)}
 #show footer{grid-row:6;display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:10px;align-items:stretch;width:100%;max-width:560px;justify-self:center;padding-bottom:5px}
 #show footer .big{padding:14px 6px;font-size:19px;box-shadow:0 5px 0 #a18600}

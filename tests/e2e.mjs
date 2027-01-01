@@ -316,6 +316,9 @@ const jobs = {
     await page.click('[aria-label="Edit Dumbbell deadlift"]');
     await box(1, 'kg').click(); await page.keyboard.type('12'); await page.keyboard.press('Tab'); // carries on to set 3, not back to set 1
     assert.deepEqual([await box(0, 'kg').inputValue(), await box(2, 'kg').inputValue()], ['10', '12']);
+    await page.click('#fixadd');
+    assert.equal(await box(3, 'kg').inputValue(), '12');
+    await page.click('[data-set="1"] [data-remove]');
     await page.click('[data-set="2"] [data-key=reps] [data-by="-1"]');
     await snap('sets');
     await page.click('#fixform .big');
@@ -327,6 +330,7 @@ const jobs = {
   }),
   // you did something other than what it said
   honest: () => phone('honest', async (page, snap) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => { Math.random = () => 0.4; }); // opens with the dumbbell deadlift, 8 reps at 8 kg
     await page.reload();
     await page.click('#play');
@@ -338,6 +342,9 @@ const jobs = {
     await until(page, () => document.getElementById('next').textContent === 'Skip rest');
     const reps = page.locator('#didreps input'), kg = page.locator('#didkg input');
     assert.equal(await kg.inputValue(), '8');
+    assert.ok(await page.locator('#addset').isHidden());
+    const finished = (n) => `Just done: Dumbbell deadlift, set ${n}`;
+    assert.equal(await text(page, 'asked'), finished(1));
     await page.click('#didreps [data-by="1"]');
     assert.equal(await reps.inputValue(), '2');
     await kg.click();
@@ -352,15 +359,43 @@ const jobs = {
     await page.click('#next');
     await until(page, () => !document.getElementById('feel').hidden);
     assert.equal(await kg.inputValue(), '12.5'); // the next set already knows
+    assert.equal(await text(page, 'asked'), finished(2));
+    assert.equal(await text(page, 'upnext'), 'Up next');
+    assert.notEqual(await text(page, 'what'), 'Dumbbell deadlift');
+    assert.ok(await page.locator('.words #cue').isVisible());
+    await snap('ready');
+    await reps.fill('8');
+    await page.click('#addset');
+    assert.deepEqual([await reps.inputValue(), await kg.inputValue()], ['8', '12.5']);
+    await page.click('#didreps [data-by="1"]');
+    await page.click('#removeset');
+    assert.equal(await reps.inputValue(), '8');
+    await page.click('#addset');
+    const panel = page.getByRole('region', { name: finished(3) });
+    for (const control of ['#didreps', '#didkg', '#removeset', '#addset', '[data-feel=easy]', '[data-feel=good]', '[data-feel=brutal]']) {
+      assert.ok(await panel.locator(control).isVisible(), control);
+    }
+    await panel.locator('[data-feel=good]').click();
+    for (const height of [844, 667]) {
+      await page.setViewportSize({ width: 390, height });
+      const ready = page.getByRole('button', { name: "I'm ready" });
+      const box = await ready.boundingBox(), card = await panel.boundingBox(), tip = await page.locator('.words').boundingBox();
+      assert.ok(tip.y + tip.height <= card.y && card.y + card.height <= box.y);
+      assert.ok(box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= height);
+      assert.equal(await page.evaluate(() => window.scrollY), 0);
+      await snap(`ready-${height}`);
+    }
+    await snap('extra');
     await kg.fill('nonsense');
     await reps.click();
     assert.equal(await kg.inputValue(), '12.5');
     await page.click('#pause'); await page.click('#leave');
     await page.waitForSelector('#encore:not([hidden])');
     const { gigs, progress } = await page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')));
-    assert.deepEqual(gigs[0].sets, [{ id: 'hinge', reps: 10, kg: 12.5 }, { id: 'hinge', reps: 1, kg: 12.5 }]);
-    assert.equal(gigs[0].reps, 11);
-    assert.deepEqual(progress.hinge, { reps: 10, kg: 12.5 });
+    assert.deepEqual(gigs[0].sets, [{ id: 'hinge', reps: 10, kg: 12.5 }, { id: 'hinge', reps: 8, kg: 12.5 }, { id: 'hinge', reps: 8, kg: 12.5 }]);
+    assert.equal(gigs[0].reps, 26);
+    assert.deepEqual(gigs[0].feels, ['good']);
+    assert.deepEqual(progress.hinge, { reps: 11, kg: 12.5 });
   }),
   // iPhones sometimes cut the sound without telling anyone, and the whole show runs on the sound
   silence: () => phone('silence', async (page) => {

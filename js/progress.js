@@ -160,22 +160,89 @@ export function setsOf(g, id) {
 /** The same state with one move of a saved gig corrected: `list` is setsOf() with other numbers in it. */
 export function amend(state, gig, id, list, now = new Date().toISOString()) {
   const m = byId[id], was = setsOf(gig, id), real = itsSets(gig, id), old = real.length ? real : [gig.best[id]];
-  const fixed = old.map((s, i) => {
-    const to = list[i] ?? was[i], next = { ...s, kg: to.kg };
-    if (to.reps !== was[i].reps) Object.assign(next, m.hold ? { reps: Math.max(1, Math.round((to.reps * gig.bpm) / 240)), seconds: to.reps } : { reps: to.reps });
-    return next;
-  });
-  const top = (sets) => sets.reduce((a, b) => (better(a, b) ? b : a));
-  const { reps, kg } = top(fixed), next = { ...gig, best: { ...gig.best, [id]: { reps, kg } }, edited: now };
-  next.reps = gig.reps + fixed.reduce((n, s, i) => n + s.reps - old[i].reps, 0) * (m.sides ? 2 : 1);
-  if (real.length) next.sets = gig.sets.map((s) => (real.includes(s) ? fixed[real.indexOf(s)] : s));
+  if (!list.length) return state;
+  const fixed = [];
+  for (const [i, { reps, kg, source = i }] of list.entries()) {
+    const next = { ...old[source], id, kg };
+    if (reps !== was[source]?.reps) {
+      if (m.hold) {
+        // A new row copies the last hold's bars. Its displayed seconds may have been rounded.
+        const last = fixed.at(-1);
+        next.reps = !old[source] && last && shownReps(id, last, gig.bpm) === reps ? last.reps : Math.max(1, Math.round((reps * gig.bpm) / 240));
+        next.seconds = reps;
+      } else next.reps = reps;
+    }
+    fixed.push(next);
+  }
+  const top = fixed.reduce((a, b) => (better(a, b) ? b : a));
+  const next = { ...gig, best: { ...gig.best, [id]: { reps: top.reps, kg: top.kg } }, edited: now };
+  const volume = (sets) => sets.reduce((n, s) => n + (s.total ?? s.reps * (m.sides ? 2 : 1)), 0);
+  next.reps = gig.reps + volume(fixed) - volume(old);
+  if (real.length) {
+    // Replace in place, keeping other moves and skipped sets in their original order.
+    let i = 0;
+    next.sets = gig.sets.flatMap((s) => {
+      if (!real.includes(s)) return [s];
+      if (++i === real.length) return fixed.slice(i - 1);
+      return i <= fixed.length ? [fixed[i - 1]] : [];
+    });
+  } else if (fixed.length > 1) {
+    // This one known set already contributed to the old total.
+    fixed[0].bestOnly = true;
+    next.sets = [...(Array.isArray(gig.sets) ? gig.sets : []), ...fixed];
+  }
   const out = { ...state, gigs: state.gigs.map((g) => (g === gig ? next : g)) };
   // Next time's numbers move along by as much, so "easy" or "brutal" still counts. A newer gig with this move knows better.
-  if (state.gigs.some((g) => g !== gig && Date.parse(g.date) > Date.parse(gig.date) && g.moves.includes(id))) return out;
-  const from = real.length ? did(gig.sets, id) : gig.best[id], to = real.length ? did(next.sets, id) : next.best[id];
-  if (!from || !to) return out;
-  const p = target(m, state.progress), shift = (k) => Math.round((p[k] + to[k] - (from[k] || 0)) * 100) / 100;
-  out.progress = { ...state.progress, [id]: { reps: Math.max(1, shift('reps')), kg: m.kg ? Math.max(0.5, shift('kg')) : 0 } };
+  if (state.gigs.some((g) => {
+    if (g === gig || Date.parse(g.date) <= Date.parse(gig.date) || !g.moves.includes(id)) return false;
+    // A later partial set alone never set a target. Older records may only have a move name or best.
+    return !itsSets(g, id).length || did(g.sets, id);
+  })) return out;
+  const from = real.length ? did(gig.sets, id) : gig.best[id], to = did(fixed, id);
+  if (!from && !to) return out;
+  if (!from) {
+    // An interrupted set never supplied a target. Keep the prior one for undo.
+    fixed[0].priorTarget = state.progress[id] ?? null;
+    out.progress = { ...state.progress, [id]: target(m, { [id]: to }) };
+    return out;
+  }
+  if (!to) {
+    const prior = fixed[0].priorTarget;
+    delete fixed[0].priorTarget;
+    out.progress = { ...state.progress };
+    delete out.progress[id];
+    if (prior) out.progress[id] = prior;
+    else if (prior === undefined) { // originally a complete set followed by an interrupted one
+      const earlier = state.gigs.filter((g) => Date.parse(g.date) < Date.parse(gig.date) && g.moves.includes(id));
+      for (const g of earlier.sort((a, b) => Date.parse(b.date) - Date.parse(a.date))) {
+        const set = itsSets(g, id).length ? did(g.sets, id) : g.best?.[id];
+        if (!set) continue;
+        out.progress[id] = target(m, { [id]: set });
+        if (g.feels?.length === g.moves.length) out.progress = adapt(m, out.progress, g.feels[g.moves.indexOf(id)]);
+        break;
+      }
+    }
+    return out;
+  }
+  if (from.reps === to.reps && (from.kg || 0) === to.kg) return out;
+  const p = target(m, state.progress), before = target(m, { [id]: from }), after = target(m, { [id]: to });
+  // A combined set may have hit the cap and even triggered a weight increase.
+  // Unrated moves were left out of the ratings array. With gaps, only replay a
+  // rating if it explains a change from the original single-set target.
+  const ratings = Array.isArray(gig.feels) ? gig.feels : [];
+  const allRated = ratings.length === gig.moves.length;
+  const candidates = allRated ? [ratings[gig.moves.indexOf(id)]] : ratings;
+  const changed = p.reps !== before.reps || p.kg !== before.kg;
+  const feel = (allRated || changed) && candidates.find((f) => {
+    const planned = adapt(m, { [id]: from }, f)[id];
+    return planned.reps === p.reps && planned.kg === p.kg;
+  });
+  if (!state.progress[id]) out.progress = { ...state.progress, [id]: after };
+  else if (feel) out.progress = adapt(m, { ...state.progress, [id]: to }, feel);
+  else {
+    const shift = (k) => Math.round((p[k] + after[k] - before[k]) * 100) / 100;
+    out.progress = { ...state.progress, [id]: { reps: Math.max(1, shift('reps')), kg: m.kg ? Math.max(0.5, shift('kg')) : 0 } };
+  }
   return out;
 }
 
@@ -189,10 +256,14 @@ export function recap(g) {
   };
   const sets = (Array.isArray(g.sets) ? g.sets : []).filter((s) => kept(s?.id, s));
   if (!sets.length) return g.moves.filter(known).map((id) => ({ id, text: kept(id, g.best?.[id]) ? `Best set: ${line(id, [g.best[id]])}` : '' }));
-  return [...new Set(sets.map((s) => s.id))].map((id) => {
+  const ids = sets.some((s) => s.bestOnly) ? g.moves.filter(known) : [...new Set(sets.map((s) => s.id))];
+  return ids.map((id) => {
+    const rows = sets.filter((s) => s.id === id);
+    if (!rows.length) return { id, text: kept(id, g.best?.[id]) ? `Best set: ${line(id, [g.best[id]])}` : '' };
+    const first = rows[0].bestOnly ? `Best set: ${line(id, [rows.shift()])}` : '';
     const runs = [];
-    for (const s of sets.filter((x) => x.id === id)) if (runs.at(-1)?.[0].kg === s.kg) runs.at(-1).push(s); else runs.push([s]);
-    return { id, text: runs.map((r) => line(id, r)).join(', then ') };
+    for (const s of rows) if (runs.at(-1)?.[0].kg === s.kg) runs.at(-1).push(s); else runs.push([s]);
+    return { id, text: [first, ...runs.map((r) => line(id, r))].filter(Boolean).join(', then ') };
   });
 }
 /** A number somebody typed, or null if it isn't one we can use. */

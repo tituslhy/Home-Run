@@ -296,3 +296,93 @@ test('one quote all day, a new one tomorrow, and no swearing near small ears', (
   assert.equal(new Set(QUOTES.map((_, i) => quote(day(i)))).size, QUOTES.length);
   for (let i = 0; i < QUOTES.length; i++) assert.doesNotMatch(quote(day(i), true), /shit|bloody|fuck|[[\]{|]/i);
 });
+
+test('an extra set counts toward volume but never doubles the target, and can be undone', () => {
+  const row = { id: 'dbrow', reps: 8, kg: 12.5 };
+  const g = gig(MON, 8, { moves: ['dbrow', 'bridge'], reps: 40, sets: [row, { ...row }, { id: 'bridge', reps: 8, kg: 0 }] });
+  const state = { gigs: [g], progress: { dbrow: { reps: 9, kg: 12.5 } } };
+  const next = amend(state, g, 'dbrow', [...setsOf(g, 'dbrow'), { reps: 8, kg: 12.5 }]);
+  assert.deepEqual(next.gigs[0].sets.map((s) => s.id), ['dbrow', 'dbrow', 'dbrow', 'bridge']);
+  assert.deepEqual([next.gigs[0].reps, next.gigs[0].best.dbrow, next.progress.dbrow], [56, { reps: 8, kg: 12.5 }, { reps: 9, kg: 12.5 }]);
+  const back = amend(next, next.gigs[0], 'dbrow', setsOf(g, 'dbrow'));
+  assert.deepEqual([back.gigs[0].reps, back.gigs[0].sets], [40, g.sets]);
+});
+
+test('two 25 second carries stay separate for the next workout', () => {
+  const g = gig(MON, 8, { bpm: 96, reps: 10, moves: ['carry'], sets: [{ id: 'carry', reps: 10, kg: 10, seconds: 25 }] });
+  const next = amend({ gigs: [g], progress: { carry: { reps: 10, kg: 10 } } }, g, 'carry', [{ reps: 25, kg: 10 }, { reps: 25, kg: 10 }]);
+  assert.deepEqual([next.gigs[0].reps, next.gigs[0].best.carry.reps, next.progress.carry.reps], [20, 10, 10]);
+  assert.equal(recap(next.gigs[0])[0].text, '2 × 25 sec, 10 kg each hand');
+});
+
+test('adding to an old best keeps the unknown volume and every other move', () => {
+  const g = gig(MON, 25, { reps: 127, moves: ['hinge', 'plank', 'bridge'], best: { hinge: { reps: 8, kg: 8 }, plank: { reps: 12, kg: 0 } } });
+  const next = amend({ gigs: [g], progress: {} }, g, 'hinge', [{ reps: 8, kg: 8 }, { reps: 9, kg: 8 }]);
+  assert.equal(next.gigs[0].reps, 136);
+  assert.deepEqual(recap(next.gigs[0]).map((r) => r.id), g.moves);
+  assert.deepEqual(setsOf(next.gigs[0], 'plank'), [{ reps: 30, kg: 0 }]);
+  assert.equal(next.progress.hinge.reps, 9);
+});
+
+test('splitting a doubled set corrects a capped target, including a weight increase for effort', () => {
+  const g = gig(MON, 8, { moves: ['dbrow'], reps: 48, sets: [8, 16].map((reps) => ({ id: 'dbrow', reps, kg: 8 })) });
+  for (const [feels, expected] of [[[], 8], [['good'], 9], [['easy'], 10]]) {
+    const state = { gigs: [], progress: {} }, record = { ...g, feels };
+    bank(state, { record, feels: { dbrow: feels[0] } });
+    const corrected = amend(state, record, 'dbrow', [8, 8, 8].map((reps) => ({ reps, kg: 8 })));
+    assert.deepEqual(corrected.progress.dbrow, { reps: expected, kg: 8 });
+    assert.equal(corrected.gigs[0].reps, 48);
+  }
+});
+
+test('adding the displayed 35 seconds to a 13-bar hold keeps both sets at 13 bars', () => {
+  const g = gig(MON, 8, { bpm: 96, reps: 13, moves: ['plank'], sets: [{ id: 'plank', reps: 13, kg: 0 }] });
+  const state = { gigs: [g], progress: { plank: { reps: 13, kg: 0 } } };
+  const next = amend(state, g, 'plank', [...setsOf(g, 'plank'), { reps: 35, kg: 0 }]);
+  assert.deepEqual([next.gigs[0].reps, next.gigs[0].best.plank.reps, next.progress.plank.reps], [26, 13, 13]);
+});
+
+test('a capped bodyweight move does not inherit the next move’s easy rating', () => {
+  const g = gig(MON, 8, { moves: ['bridge', 'plank'], feels: ['easy'], reps: 24, sets: [{ id: 'bridge', reps: 24, kg: 0 }] });
+  const state = { gigs: [g], progress: { bridge: { reps: 20, kg: 0 } } };
+  const next = amend(state, g, 'bridge', [{ reps: 12, kg: 0 }, { reps: 12, kg: 0 }]);
+  assert.deepEqual(next.progress.bridge, { reps: 12, kg: 0 });
+});
+
+test('adding and removing the only complete set of an interrupted move restores the prior target', () => {
+  const partial = { id: 'hinge', reps: 3, kg: 8, open: true };
+  const g = gig(MON, 8, { moves: ['hinge'], reps: 3, sets: [partial], best: { hinge: { reps: 3, kg: 8 } } });
+  const state = { gigs: [g], progress: { hinge: { reps: 9, kg: 8 } } };
+  const next = amend(state, g, 'hinge', [...setsOf(g, 'hinge'), { reps: 11, kg: 10 }]);
+  assert.deepEqual(next.progress.hinge, { reps: 11, kg: 10 });
+  assert.equal(next.gigs[0].sets[0].open, true);
+  const back = amend(next, next.gigs[0], 'hinge', setsOf(g, 'hinge'));
+  assert.deepEqual([back.progress, back.gigs[0].sets, back.gigs[0].reps], [state.progress, [partial], 3]);
+});
+
+test('removing the only finished set before a cutoff falls back to the previous workout', () => {
+  const sets = [{ id: 'hinge', reps: 9, kg: 8 }];
+  const first = gig(MON, 8, { moves: ['hinge'], sets, feels: ['good'] });
+  const g = gig(day(1), 8, { moves: ['hinge'], reps: 15, sets: [{ id: 'hinge', reps: 12, kg: 12 }, { id: 'hinge', reps: 3, kg: 12, open: true }] });
+  const state = { gigs: [first, g], progress: { hinge: { reps: 12, kg: 12 } } };
+  const next = amend(state, g, 'hinge', [{ reps: 3, kg: 12, source: 1 }]);
+  assert.deepEqual(next.progress.hinge, { reps: 10, kg: 8 });
+  assert.deepEqual(next.gigs[1].sets, [g.sets[1]]);
+});
+
+test('a later interrupted set leaves the last completed workout in charge of the target', () => {
+  const row = { id: 'hinge', reps: 16, kg: 8 };
+  const g = gig(MON, 8, { moves: ['hinge'], reps: 16, sets: [row] });
+  const cut = gig(day(1), 8, { moves: ['hinge'], sets: [{ ...row, reps: 3, open: true }], best: { hinge: { reps: 3, kg: 8 } } });
+  const state = { gigs: [g, cut], progress: { hinge: { reps: 14, kg: 8 } } };
+  const split = [{ reps: 8, kg: 8 }, { reps: 8, kg: 8 }];
+  const next = amend(state, g, 'hinge', split);
+  assert.deepEqual(next.progress.hinge, { reps: 8, kg: 8 });
+  assert.equal(next.gigs[1], cut);
+  const completed = { ...cut, sets: [...cut.sets, { ...row, reps: 10 }] };
+  const legacy = { ...cut, sets: undefined, best: { hinge: { reps: 10, kg: 8 } } };
+  for (const later of [completed, legacy]) {
+    const saved = { gigs: [g, later], progress: { hinge: { reps: 10, kg: 8 } } };
+    assert.deepEqual(amend(saved, g, 'hinge', split).progress, saved.progress);
+  }
+});

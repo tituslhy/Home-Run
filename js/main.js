@@ -1,6 +1,6 @@
 import { AREAS, byId } from './moves.js';
 import { makePlan, swapFor, toppedUp, SWITCH_BARS } from './plan.js';
-import { amend, bank, cameTrue, forecast, heatAt, heatOf, holdSeconds, journey, lastGig, proof, reading, recap, room, roomAt, setsOf, suggest } from './progress.js';
+import { amend, bank, cameTrue, forecast, heatAt, heatOf, holdSeconds, journey, lastGig, proof, reading, recap, room, roomAt, itsSets, setsOf, suggest } from './progress.js';
 import { BAND, Clock, Roadie, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
@@ -350,16 +350,32 @@ $('records').onclick = async (e) => {
 let fix = null;
 const FIX = { reps: 'didreps', kg: 'didkg' };
 function openFix(r, id) {
-  const m = byId[id], sets = setsOf(r, id);
-  fix = { gig: gigId(r), id, sets };
+  const sets = setsOf(r, id), saved = itsSets(r, id);
+  fix = { gig: gigId(r), id, sets: sets.map((s, source) => ({ ...s, source })), bestOnly: !saved.length || saved[0].bestOnly };
   $('fix-title').textContent = nameIn(r, id);
-  $('fixnote').textContent = r.sets?.length ? (m.kg && sets.length > 1 ? 'A new weight carries on to the sets after it.' : '') : 'This gig only kept your best set.';
-  const step = (key, unit) => `<div class="step" data-key="${key}"><button type="button" data-by="-1" aria-label="Less">&minus;</button><label><input inputmode="${key === 'kg' ? 'decimal' : 'numeric'}" autocomplete="off" enterkeyhint="done"><span>${unit}</span></label><button type="button" data-by="1" aria-label="More">+</button></div>`;
-  $('fixsets').innerHTML = sets.map((_, i) => `<li data-set="${i}"><b>${r.sets?.length ? `Set ${i + 1}` : 'Best set'}</b><div class="did">${step('reps', m.hold ? 'seconds' : m.sides ? 'reps a side' : 'reps')}${m.kg ? step('kg', m.pair ? 'kg a hand' : 'kg') : ''}</div></li>`).join('');
-  showFix();
+  renderFix();
   $('fix').showModal();
   $('fix').scrollTop = 0;
 }
+function renderFix() {
+  const { sets, bestOnly } = fix, m = byId[fix.id];
+  $('fixnote').textContent = bestOnly ? 'This gig only kept your best set.' : m.kg && sets.length > 1 ? 'A new weight carries on to the sets after it.' : '';
+  const step = (key, unit) => `<div class="step" data-key="${key}"><button type="button" data-by="-1" aria-label="Less">&minus;</button><label><input inputmode="${key === 'kg' ? 'decimal' : 'numeric'}" autocomplete="off" enterkeyhint="done"><span>${unit}</span></label><button type="button" data-by="1" aria-label="More">+</button></div>`;
+  $('fixsets').innerHTML = sets.map((_, i) => {
+    const title = bestOnly && !i ? 'Best set' : `Set ${i + 1}`;
+    const remove = sets.length > 1 && (!bestOnly || i) ? `<button type="button" data-remove aria-label="Remove set ${i + 1}">Remove</button>` : '';
+    return `<li data-set="${i}"><div class="sethead"><b>${title}</b>${remove}</div><div class="did">${step('reps', m.hold ? 'seconds' : m.sides ? 'reps a side' : 'reps')}${m.kg ? step('kg', m.pair ? 'kg a hand' : 'kg') : ''}</div></li>`;
+  }).join('');
+  showFix();
+}
+$('fixadd').onclick = () => {
+  const bad = $('fixsets').querySelector('[aria-invalid=true]');
+  if (bad) { bad.focus(); return; }
+  const { reps, kg } = fix.sets.at(-1);
+  fix.sets.push({ reps, kg, source: -1 });
+  renderFix();
+  $('fixsets').lastElementChild.scrollIntoView({ block: 'nearest' });
+};
 function showFix() {
   for (const step of $('fixsets').querySelectorAll('.step')) {
     const input = step.querySelector('input'), i = +step.closest('li').dataset.set;
@@ -382,6 +398,11 @@ $('fixsets').addEventListener('focusout', (e) => {
   showFix();
 });
 $('fixsets').onclick = (e) => {
+  if (e.target.hasAttribute('data-remove')) {
+    fix.sets.splice(+e.target.closest('li').dataset.set, 1);
+    renderFix();
+    return;
+  }
   const by = +e.target.dataset.by, step = e.target.closest('.step');
   if (!by) return;
   const key = step.dataset.key, { min, max } = bounds(key), now = fix.sets[+step.closest('li').dataset.set][key];
@@ -395,7 +416,7 @@ $('fixform').onsubmit = (e) => {
   const bad = $('fixsets').querySelector('[aria-invalid=true]');
   if (bad) { $('fixnote').textContent = 'That number doesn\'t look right.'; bad.focus(); return; }
   const r = state.gigs.find((g) => gigId(g) === fix.gig), was = r && setsOf(r, fix.id);
-  if (r && !same(was, fix.sets)) { state = amend(state, r, fix.id, fix.sets); keep(); renderHome(); }
+  if (r && !same(was, fix.sets.map(({ reps, kg }) => ({ reps, kg })))) { state = amend(state, r, fix.id, fix.sets); keep(); renderHome(); }
   $('fix').close();
 };
 
@@ -545,6 +566,7 @@ function onBar(b) { // a new bar has just become audible
     $('next').disabled = false;
     $('next').textContent = { ready: 'I\'m ready', warm: 'Skip warm-up', set: 'Done early', rest: 'Skip rest', cool: 'Skip', done: '' }[s.type];
     const resting = gig.last && (s.type === 'rest' || (s.type === 'ready' && s.item > 0) || s.type === 'cool');
+    $('upnext').hidden = !resting || s.type === 'cool';
     if (!resting) putDown();
     $('feel').hidden = !resting;
     $('show').classList.toggle('resting', !!resting);
@@ -616,7 +638,10 @@ const stepSize = (box, m, now, by) => (box === 'didkg' ? (now < 15 || (by < 0 &&
 const didNow = (box, e, m) => (box === 'didkg' ? e.kg : m.hold ? e.seconds ?? holdSeconds(e.reps, gig.session.plan.bpm) : e.reps);
 function showDid() {
   const e = gig.session.log.at(-1), m = byId[e.id];
-  $('asked').textContent = `${label(m)}: what did you do?`;
+  const number = gig.session.log.filter((s) => s.item === e.item && s.id === e.id).length;
+  $('asked').textContent = `Just done: ${label(m)}, set ${number}`;
+  $('extras').hidden = !gig.session.canAddSet;
+  $('removeset').hidden = !e.extra;
   for (const [box, unit, less, more] of [
     ['didreps', m.hold ? 'seconds' : m.sides ? 'reps a side' : 'reps', 'Less', 'More'],
     ['didkg', m.pair ? 'kg a hand' : 'kg', 'Lighter', 'Heavier'],
@@ -631,6 +656,17 @@ function showDid() {
   for (const x of $('feel').querySelectorAll('[data-feel]')) x.classList.toggle('on', gig.feels[e.id] === x.dataset.feel);
 }
 const putDown = () => { if ($('feel').contains(document.activeElement)) document.activeElement.blur(); }; // iPhones keep the keyboard up when you tap a button
+for (const button of ['addset', 'removeset']) {
+  $(button).onclick = () => {
+    if (!gig?.session.canAddSet) return;
+    putDown();
+    if (button === 'addset') gig.session.addSet();
+    else gig.session.removeSet();
+    showDid();
+    saveDraft({ record: recordNow(), feels: gig.feels });
+    buzz(12);
+  };
+}
 for (const box of ['didreps', 'didkg']) {
   const input = $(box).querySelector('input'), key = box === 'didkg' ? 'kg' : 'reps';
   const last = () => { const e = gig?.session.log.at(-1); return e && [e, byId[e.id]]; };

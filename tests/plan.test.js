@@ -412,3 +412,45 @@ test('swapping stays in the area, and a bad knee never brings the legs into it',
     assert.ok(works(g)[0] !== 'legs' && byId[g.id].knee === 2, JSON.stringify([o, g]));
   });
 }));
+
+test('extra sets copy the last correction after the plan, without adding steps', () => {
+  const s = gymGig({ id: 'hinge', sets: 2, reps: 8, kg: 8 });
+  until(s, 'rest');
+  assert.equal(s.canAddSet, false);
+  until(s, 'ready');
+  const step = s.step;
+  s.correct(s.log.at(-1), { reps: 7, kg: 12.5 });
+  s.addSet();
+  assert.deepEqual([s.reps, s.log.at(-1).reps, s.log.at(-1).kg, s.log.at(-1).open], [22, 7, 12.5, false]);
+  s.correct(s.log.at(-1), { reps: 9, kg: 14 });
+  assert.deepEqual(s.best.hinge, { reps: 9, kg: 14 });
+  s.removeSet();
+  s.removeSet();
+  assert.deepEqual([s.log.length, s.reps, s.best.hinge], [2, 15, { reps: 7, kg: 12.5 }]);
+  s.addSet();
+  assert.equal(s.step, step);
+  until(s, 'done');
+  assert.equal(s.reps, 38);
+});
+
+test('a manual set counts both sides and copies exact seconds in the cooldown', () => {
+  const s = new Session({ ...makePlan({ minutes: 8, place: 'gym', knee: 0, seed: 3 }), bpm: 96,
+    items: [{ id: 'sidelift', sets: 1, reps: 8, kg: 0 }, { id: 'plank', sets: 1, reps: 10, kg: 0 }] });
+  until(s, 'set');
+  until(s, 'ready');
+  s.addSet();
+  assert.equal(s.done.sidelift, 32);
+  until(s, 'cool');
+  s.correct(s.log.at(-1), { reps: 25 });
+  s.addSet();
+  assert.deepEqual([s.log.at(-1).seconds, s.done.plank, s.best.plank.reps], [25, 20, 10]);
+  until(s, 'done');
+});
+
+test('copying a hold keeps the counted bars even if the clock rounds up', () => {
+  const s = gymGig({ id: 'plank', sets: 1, reps: 13, kg: 0 });
+  until(s, 'set');
+  until(s, 'ready');
+  s.addSet();
+  assert.deepEqual([s.reps, s.best.plank.reps], [26, 13]);
+});
