@@ -66,3 +66,9 @@ test('the key is kept nowhere on the phone', () => {
   for (const line of main.split('\n').filter((l) => /\bkey\b/.test(l) && /claude/i.test(l))) assert.doesNotMatch(line, /save\(|state\.|localStorage|console/, line);
   assert.match(ADDRESS, /^https:\/\/omezwcmiiagkafnuqcjp\.supabase\.co\/functions\/v1\/claude\?forceFunctionRegion=ap-southeast-1$/);
 });
+test('the BellyAbs key lives in its own table, so it never replaces the Claude one', async () => {
+  const tables = [], query = { select: () => query, maybeSingle: async () => ({ data: null }), upsert: async () => ({}), delete: () => query, eq: async () => ({}) };
+  const client = { auth: { getSession: async () => ({ data: { session: { user: { id: 'me' } } } }) }, from: (t) => { tables.push(t); return query; } };
+  for (const door of [new Claude({ client }), new Claude({ client, table: 'reader_keys' })]) { await door.state(); await door.on(); await door.off(); }
+  assert.deepEqual(tables, ['claude_keys', 'claude_keys', 'claude_keys', 'reader_keys', 'reader_keys', 'reader_keys']);
+});

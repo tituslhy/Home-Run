@@ -8,10 +8,10 @@ import { fromText, getStats, getWorkouts, gigsFrom, keyIn, Mistake, MOST, outing
 
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 1, idle_timeout: 20, connect_timeout: 10 });
 type Tx = postgres.TransactionSql;
-type Who = { owner: string; tz: string };
+type Who = { owner: string; tz: string; reader: boolean };
 
 /** Everything about a person happens in here, as a role that can read and add but never change or delete. */
-const asClaude = <T>({ owner }: Who, work: (tx: Tx) => Promise<T>) => sql.begin(async (tx) => {
+const asClaude = <T>({ owner, reader }: Who, work: (tx: Tx) => Promise<T>) => sql.begin(reader ? 'read only' : '', async (tx) => {
   await tx`set local role claude_connector`;
   await tx`select set_config('dadband.owner', ${owner}, true)`;
   return await work(tx);
@@ -27,7 +27,7 @@ const day = z.iso.date().refine((d) => d >= '2000-01-01', 'Use a recent year');
 const number = <T extends z.ZodType>(rule: T) => z.preprocess(fromText, rule);
 
 function build(who: Who) {
-  const server = new McpServer({ name: 'dad-band', version: '1.0.0' }, { instructions });
+  const server = new McpServer({ name: 'dad-band', version: '1.0.0' }, { instructions: who.reader ? instructions.replace(/^You can add .*\n/m, 'This key can only look: nothing can be added, changed or deleted.\n') : instructions });
   /** Logs the tool's name and a code, because anything longer could quote a workout. */
   const answer = <A>(tool: string, work: (args: A, when: { tz: string; now: Date }) => Promise<unknown>) => async (args: A) => {
     try {
@@ -63,6 +63,8 @@ function build(who: Who) {
     const [profile] = await tx`select details from public.profiles where user_id = ${who.owner}`;
     return getStats(await allGigs(tx, who), profile?.details, args, when);
   })));
+
+  if (who.reader) return server; // a key that only reads is never even offered a way to add
 
   server.registerTool('log_outing', {
     title: 'Log a walk or a gym-bike ride',
@@ -102,11 +104,14 @@ Deno.serve(async (req) => {
   if (!key) return no();
   let row;
   try {
-    [row] = await sql`select user_id, tz from public.claude_keys where fingerprint = ${await fingerprint(key)}`; // every time, so switching off works at once
+    const print = await fingerprint(key);
+    // Every time, so switching off works at once. A key from reader_keys can only look.
+    [row] = await sql`select user_id, tz, false as reader from public.claude_keys where fingerprint = ${print}
+      union all select user_id, tz, true from public.reader_keys where fingerprint = ${print} limit 1`;
   } catch (e) {
     console.error('key check', (e as { code?: string })?.code ?? 'error');
     return new Response('Try again in a minute', { status: 503 });
   }
   if (!row) return no();
-  return mcp.fetch(req, { authInfo: { token: '', clientId: 'claude', scopes: [], extra: { owner: row.user_id, tz: zone(row.tz) } satisfies Who } });
+  return mcp.fetch(req, { authInfo: { token: '', clientId: 'claude', scopes: [], extra: { owner: row.user_id, tz: zone(row.tz), reader: row.reader } satisfies Who } });
 });

@@ -52,7 +52,7 @@ After the first visit it works with no signal, which is handy in a basement gym.
 - **No streaks to lose.** Two gigs is a good week. The heat only goes up.
 - **With the girls:** exercises become giraffes, bears and drawbridges, and the coach stops swearing.
 
-You log in with an email and password. Records are saved on the phone first, so gigs work with no signal, then synced to your account in Supabase, where the database only lets each person read their own. The girls' names never leave the phone. No tracking. If you switch phone nudges on, your account also keeps your phone's push address, the hour you picked and your time zone. The nudge itself travels empty and the phone picks the words. If you let Claude in, your account also keeps the key's fingerprint (never the key) and your time zone, and whatever Claude looks up goes to the Claude app. *Backstage* has sign out, delete my account, and a backup you can copy. The database setup is in `supabase/migrations`, and ideas for later are in `docs/drawer`.
+You log in with an email and password. Records are saved on the phone first, so gigs work with no signal, then synced to your account in Supabase, where the database only lets each person read their own. The girls' names never leave the phone. No tracking. If you switch phone nudges on, your account also keeps your phone's push address, the hour you picked and your time zone. The nudge itself travels empty and the phone picks the words. If you let Claude in, your account also keeps the key's fingerprint (never the key) and your time zone, and whatever Claude looks up goes to the Claude app. Letting BellyAbs in works the same way. *Backstage* has sign out, delete my account, and a backup you can copy. The database setup is in `supabase/migrations`, and ideas for later are in `docs/drawer`.
 
 ## Let Claude read it
 
@@ -63,6 +63,8 @@ You log in with an email and password. Records are saved on the phone first, so 
 Claude can read your workouts and add walks and rides. It can't change or delete anything, and the database enforces that, not just the connector.
 Gym and home gigs are still played in the app. Anyone with the key can do what Claude can, so treat it like a password. Lost it? Switch off and on
 again for a new one. Switching off cuts Claude off at once. Signing out doesn't, so switch it off first if you mean to.
+
+**Let BellyAbs see my workouts** makes a second key of its own, for [BellyAbs](https://github.com/tituslhy/BellyAbs). It can only look: the connector offers it no way to add, and reads with it in a read-only transaction.
 
 To set it up on your own Supabase: run the migrations (Postgres 16 or newer), put your own address in `js/claude.js`, then `supabase functions deploy claude`.
 
