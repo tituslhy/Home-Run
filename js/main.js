@@ -1,6 +1,6 @@
 import { AREAS, byId } from './moves.js';
 import { makePlan, swapFor, toppedUp, SWITCH_BARS } from './plan.js';
-import { amend, bank, correctedTargets, cameTrue, forecast, heatAt, heatOf, holdSeconds, journey, lastGig, proof, reading, recap, room, roomAt, itsSets, setsOf, suggest } from './progress.js';
+import { amend, bank, cameTrue, forecast, heatAt, heatOf, holdSeconds, journey, lastGig, proof, reading, recap, room, roomAt, itsSets, setsOf, suggest } from './progress.js';
 import { BAND, Clock, Roadie, Session } from './session.js';
 import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
@@ -9,7 +9,7 @@ import { breath } from './poses.js';
 import { Coach } from './coach.js';
 import { cover } from './cover.js';
 import * as copy from './copy.js';
-import { clean, dropDraft, load, save, saveDraft, takeDraft } from './store.js';
+import { restoreBackup, dropDraft, load, save, saveDraft, takeDraft } from './store.js';
 import { Account, connect } from './account.js';
 import { Nudges } from './nudges.js';
 import { ADDRESS, Claude } from './claude.js';
@@ -282,8 +282,7 @@ $('restore').onclick = () => {
   let next;
   try { next = JSON.parse($('backup').value); } catch { next = null; }
   if (!next || !Array.isArray(next.gigs)) { $('settingsnote').textContent = 'That doesn\'t look like a Dad Band backup.'; return; }
-  const old = clean(next), gigs = mergeGigs(state.gigs, old.gigs);
-  state = { ...old, gigs, progress: correctedTargets(old.progress, gigs) }; // adds, never replaces: some gigs here may not be uploaded yet
+  state = restoreBackup(state, next); // adds, never replaces: some gigs here may not be uploaded yet
   keep(); renderHome();
   $('settingsnote').textContent = `Restored. ${state.gigs.length} records on the shelf.`;
 };

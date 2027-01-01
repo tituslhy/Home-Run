@@ -4,7 +4,7 @@
 const VERSION = 'dad-band-0.1.13';
 const FILES = [
   './', 'manifest.webmanifest', 'css/app.css',
-  'js/main.js', 'js/moves.js', 'js/plan.js', 'js/progress.js', 'js/session.js', 'js/music.js', 'js/draw.js', 'js/figure.js', 'js/poses.js', 'js/coach.js', 'js/cover.js', 'js/copy.js', 'js/store.js', 'js/sync.js', 'js/account.js', 'js/nudges.js', 'js/outings.js', 'js/claude.js',
+  'js/main.js', 'js/moves.js', 'js/plan.js', 'js/targets.js', 'js/progress.js', 'js/session.js', 'js/music.js', 'js/draw.js', 'js/figure.js', 'js/poses.js', 'js/coach.js', 'js/cover.js', 'js/copy.js', 'js/store.js', 'js/sync.js', 'js/account.js', 'js/nudges.js', 'js/outings.js', 'js/claude.js',
   'vendor/supabase-2.121.0.js',
   'fonts/bowlby-one-latin-400-normal.woff2', 'fonts/figtree-latin-wght-normal.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',

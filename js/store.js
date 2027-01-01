@@ -1,5 +1,6 @@
 // This phone's own copy, so everything works with no signal. account.js keeps it in step with your login.
-import { byId } from './moves.js';
+import { targetsFrom } from './targets.js';
+import { mergeGigs } from './sync.js';
 
 const KEY = 'dadband.v1';
 const fresh = () => ({
@@ -11,12 +12,12 @@ export const clean = (raw) => { // tolerate old, partial or hand-edited saves
   const f = fresh();
   if (!raw || typeof raw !== 'object') return f;
   const gigs = Array.isArray(raw.gigs) ? raw.gigs.filter((g) => g && Number.isFinite(g.seed) && Number.isFinite(g.bpm) && Array.isArray(g.layers) && Array.isArray(g.moves) && !Number.isNaN(Date.parse(g.date))) : [];
-  const progress = Object.fromEntries(Object.entries(raw.progress || {}) // numbers for moves we know, nothing else
-    .filter(([id, p]) => Object.hasOwn(byId, id) && Number.isFinite(p?.reps) && Number.isFinite(p.kg ?? 0)).map(([id, p]) => [id, { reps: p.reps, kg: p.kg ?? 0 }]));
-  // Before v2 a plank started at 8 bars, about 20 seconds. Anyone who managed that starts at the new 12.
-  if (!(raw.v >= 2) && progress.plank?.reps >= 8) progress.plank.reps = Math.max(progress.plank.reps, byId.plank.reps[0]);
-  return { ...f, ...raw, v: 2, gigs, progress, prefs: { ...f.prefs, ...raw.prefs }, names: { ...f.names, ...raw.names } };
+  return { ...f, ...raw, v: 2, gigs, progress: targetsFrom(gigs), prefs: { ...f.prefs, ...raw.prefs }, names: { ...f.names, ...raw.names } };
 };
+export function restoreBackup(state, backup) {
+  const old = clean(backup), gigs = mergeGigs(state.gigs, old.gigs);
+  return { ...old, gigs, progress: targetsFrom(gigs) };
+}
 export function load() {
   try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch { return fresh(); }
 }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import { bank, amend } from '../js/progress.js';
 import assert from 'node:assert/strict';
 import { canUse, fromRow, gigId, mergeGigs, mergeProfile, same, toProfile, toRow, waiting } from '../js/sync.js';
-import { clean } from '../js/store.js';
+import { clean, restoreBackup } from '../js/store.js';
 
 const gig = (n, more = {}) => ({ date: `2026-12-0${n}T08:00:00.000Z`, title: 'Clam Jam', seed: n * 7919, bpm: 96, layers: ['drums'], moves: ['clam'], reps: 24, seconds: 480, place: 'gym', knee: 0, minutes: 8, best: { clam: 12 }, feels: ['good'], ...more });
 
@@ -32,13 +32,13 @@ test('the girls\' names never leave the phone', () => {
   assert.doesNotMatch(sent, /Zebedina|Quill|names/);
   assert.equal(toRow(state.gigs[0]).details.title, 'Clam Jam');
 });
-test('settings merge piece by piece, so a tap here cannot undo progress made there', () => {
-  const p = (minutes, clam, more = {}) => ({ progress: { clam: { reps: clam, kg: 0 }, ...more }, prefs: { minutes, place: 'gym' }, mild: false, voice: true });
-  assert.deepEqual(mergeProfile(p(8, 10), p(15, 10), p(8, 12)), p(15, 12));
-  assert.deepEqual(mergeProfile(p(8, 10), p(8, 11), p(25, 10)), p(25, 11));
-  assert.deepEqual(mergeProfile(null, p(15, 8, { plank: { reps: 9, kg: 0 } }), p(8, 12)), p(8, 12, { plank: { reps: 9, kg: 0 } }));
-  assert.deepEqual(mergeProfile(null, p(15, 8), null), p(15, 8));
-  assert.deepEqual(mergeProfile(p(8, 10, { future: { reps: 5, kg: 0 } }), p(8, 10), p(8, 10, { future: { reps: 5, kg: 0 } })).progress.future, { reps: 5, kg: 0 });
+test('preference changes merge independently and saved targets are never imported', () => {
+  const prefs = (minutes, place) => ({ prefs: { minutes, place }, voice: true, mild: false });
+  const base = prefs(8, 'gym'), local = prefs(15, 'gym'), remote = prefs(8, 'home');
+  const stale = { progress: { clam: { reps: 10, kg: 0 } } };
+  assert.deepEqual(mergeProfile(base, { ...local, ...stale }, { ...remote, ...stale }), prefs(15, 'home'));
+  assert.deepEqual(mergeProfile(null, local, { ...remote, ...stale }), remote);
+  assert.deepEqual(mergeProfile(null, { ...local, ...stale }, null), local);
 });
 test('comparing ignores the order the database hands things back in', () => {
   assert.ok(same({ a: 1, b: { c: [1, 2], d: 2 } }, { b: { d: 2, c: [1, 2] }, a: 1 }));
@@ -73,4 +73,16 @@ test('a best-only save loads, syncs and stays editable alongside new per-move ra
   const earlier = amend(edited, edited.gigs[0], 'plank', [{ reps: 35, kg: 0 }, { reps: 35, kg: 0 }]);
   assert.deepEqual(earlier.progress.plank, { reps: 16, kg: 0 });
   assert.deepEqual(fromRow(toRow(earlier.gigs[0])).best.hinge, old.best.hinge);
+});
+
+test('backup and device each contribute history before choosing a target', () => {
+  const older = gig(1, { moves: ['hinge'], best: { hinge: { reps: 8, kg: 8 } }, feels: ['good'] });
+  const newer = gig(2, { moves: ['hinge', 'plank'], sets: [{ id: 'hinge', reps: 16, kg: 10, open: true },
+    { id: 'plank', reps: 12, kg: 0 }], feels: ['easy', 'good'] });
+  const a = { v: 2, gigs: [older], progress: {} }, b = { v: 2, gigs: [newer], progress: { hinge: { reps: 14, kg: 10 } } };
+  for (const [local, backup] of [[a, b], [b, a]]) {
+    const restored = restoreBackup(local, backup);
+    assert.deepEqual(restored.gigs, [older, newer]);
+    assert.deepEqual(restored.progress, { hinge: { reps: 9, kg: 8 }, plank: { reps: 13, kg: 0 } });
+  }
 });

@@ -1,7 +1,7 @@
 // What the Claude connector says and saves. Nothing in here touches the network or the database, so node --test covers it.
 // The server's clock is in UTC, so every day, week and time in here is worked out in the owner's own time zone.
 import { byId } from '../../../js/moves.js';
-import { target } from '../../../js/plan.js';
+import { targetsFrom } from '../../../js/targets.js';
 import { better, heatOf, holdSeconds, itsSets, measure, ratingsOf, room, setsOf } from '../../../js/progress.js';
 import { isOuting, makeOuting, problem } from '../../../js/outings.js';
 import { clean } from '../../../js/store.js';
@@ -102,7 +102,7 @@ export function getWorkouts(gigs, args, { tz, now }) {
 const roomNow = (gigs) => { const r = room(gigs); return { venue: r.name, degrees: round(r.degrees), sold_out: r.soldOut }; };
 
 /** @param {{ from?: string, to?: string }} args */
-export function getStats(gigs, profile, args, { tz, now }) {
+export function getStats(gigs, _profile, args, { tz, now }) {
   const { from: first, to: last } = args;
   const today = local(now, tz).date, to = last && last < today ? last : today, from = first ?? shift(monday(to), -77);
   if (from > to) throw new Mistake(first > today ? 'from is in the future.' : 'from must not be after to.');
@@ -133,7 +133,7 @@ export function getStats(gigs, profile, args, { tz, now }) {
   }
   const knee = (k) => Object.keys(knees).filter((d) => knees[d] === k);
   const show = (id, { day, did }) => ({ date: day, ...spoken(byId[id], did) });
-  const { progress } = clean({ v: 2, progress: profile?.progress });
+  const progress = targetsFrom(gigs);
   const ago = (some) => (some.length ? between(some.at(-1).day, today) : null);
 
   return {
@@ -144,7 +144,7 @@ export function getStats(gigs, profile, args, { tz, now }) {
     moves: [...moves].map(([id, m]) => ({ name: byId[id].name, workouts: m.times, first: show(id, m.first), best: show(id, m.best), latest: show(id, m.latest) })),
     right_now: {
       first_workout_ever: began ?? null, days_since_last_workout: ago(past), days_since_last_strength_workout: ago(past.filter(({ g }) => !isOuting(g))), room: roomNow(gigs),
-      next_targets: Object.keys(progress).filter(known).map((id) => { const m = byId[id], t = target(m, progress); return { name: m.name, ...spoken(m, { ...t, reps: m.hold ? holdSeconds(t.reps, MIDDLE_BPM) : t.reps }) }; }),
+      next_targets: Object.keys(progress).filter(known).map((id) => { const m = byId[id], t = progress[id]; return { name: m.name, ...spoken(m, { ...t, reps: m.hold ? holdSeconds(t.reps, MIDDLE_BPM) : t.reps }) }; }),
     },
   };
 }

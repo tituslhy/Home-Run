@@ -1,5 +1,7 @@
 // What is already happening before anyone can see it. No DOM: node --test covers all of it.
 import { byId } from './moves.js';
+import { targetsFrom } from './targets.js';
+export { did, ratingsOf } from './targets.js';
 import { isOuting } from './outings.js';
 import { adapt, allReps, makePlan, rng, target } from './plan.js';
 import { daysSince } from './store.js';
@@ -142,13 +144,6 @@ export function cameTrue(f, gigs, now = new Date()) {
   return { due: true, reps: reps >= f.reps ? reps : 0 };
 }
 
-/** What you did, for next time: the weight you ended on, and your best set at it. A set the gig ended in the middle of says nothing. */
-export function did(sets, id) {
-  const list = (Array.isArray(sets) ? sets : []).filter((s) => s?.id === id && !s.open && s.reps > 0 && Number.isFinite(s.reps) && Number.isFinite(s.kg));
-  if (!list.length) return null;
-  const { kg } = list.at(-1);
-  return { reps: Math.max(...list.filter((s) => s.kg === kg).map((s) => s.reps)), kg };
-}
 const kept = (id, s) => Object.hasOwn(byId, id) && byId[id].reps && Number.isFinite(s?.reps) && s.reps > 0;
 const shownReps = (id, s, bpm) => (byId[id].hold ? s.seconds ?? holdSeconds(s.reps, bpm) : s.reps);
 export const itsSets = (g, id) => (Array.isArray(g.sets) ? g.sets : []).filter((s) => s?.id === id && kept(id, s));
@@ -191,9 +186,8 @@ export function amend(state, gig, id, list, now = new Date().toISOString()) {
     fixed[0].bestOnly = true;
     next.sets = [...(Array.isArray(gig.sets) ? gig.sets : []), ...fixed];
   }
-  const out = { ...state, gigs: state.gigs.map((g) => (g === gig ? next : g)) };
-  out.progress = correctedTargets(state.progress, out.gigs, [id]);
-  return out;
+  const gigs = state.gigs.map((g) => (g === gig ? next : g));
+  return { ...state, gigs, progress: targetsFrom(gigs) };
 }
 
 /** What a saved gig was made of, one line per move. Gigs from before 0.1.1 only know the best set of each. */
@@ -224,49 +218,9 @@ export function reading(text, { min = 0, max, whole = false }) {
   return n >= min && n <= max ? n : null;
 }
 
-/** Older records omit unrated moves from feels. Only a full list has reliable positions. */
-export function ratingsOf(g) {
-  if (g.ratings && typeof g.ratings === 'object' && !Array.isArray(g.ratings)) return g.ratings;
-  if (!Array.isArray(g.feels) || g.feels.length !== g.moves.length) return null;
-  return Object.fromEntries(g.moves.map((id, i) => [id, g.feels[i]]));
-}
-
-/** Use the same single-set and effort rules for a new workout and a corrected one. */
-function nextTarget(g, id) {
-  const move = byId[id];
-  if (!move?.reps) return null;
-  const logged = Array.isArray(g.sets) && g.sets.some((s) => s?.id === id);
-  const set = logged ? did(g.sets, id) : g.best?.[id];
-  if (!kept(id, set) || set.open) return null;
-  const feel = ratingsOf(g)?.[id], progress = { [id]: set };
-  return feel ? adapt(move, progress, feel)[id] : target(move, progress);
-}
-
-/** Corrections and profile targets can arrive separately. Use the winning history for edited moves. */
-export function correctedTargets(progress, gigs, ids = gigs.filter((g) => g.edited).flatMap((g) => g.moves)) {
-  if (!ids.length) return progress;
-  const remaining = new Set(ids), result = { ...progress };
-  const history = [...gigs].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
-  for (const g of history) {
-    for (const id of g.moves) {
-      if (!remaining.has(id)) continue;
-      const planned = nextTarget(g, id);
-      if (!planned) continue;
-      result[id] = planned;
-      remaining.delete(id);
-    }
-    if (!remaining.size) break;
-  }
-  for (const id of remaining) delete result[id];
-  return result;
-}
-
 /** Adds a gig to your records, keeping the compact feels list for older readers. */
 export function bank(state, { record, feels }) {
   if (feels && Object.keys(feels).length) record.ratings = Object.fromEntries(record.moves.filter((id) => feels[id]).map((id) => [id, feels[id]]));
-  for (const id of record.moves) {
-    const planned = nextTarget(record, id);
-    if (planned) state.progress = { ...state.progress, [id]: planned };
-  }
   state.gigs.push(record);
+  state.progress = targetsFrom(state.gigs);
 }

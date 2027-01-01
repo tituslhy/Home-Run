@@ -1,0 +1,37 @@
+import { byId } from './moves.js';
+import { adapt, target } from './plan.js';
+
+/** What you did, for next time: the weight you ended on, and your best set at it. A set the gig ended in the middle of says nothing. */
+export function did(sets, id) {
+  const list = (Array.isArray(sets) ? sets : []).filter((s) => s?.id === id && !s.open && s.reps > 0 && Number.isFinite(s.reps) && Number.isFinite(s.kg));
+  if (!list.length) return null;
+  const { kg } = list.at(-1);
+  return { reps: Math.max(...list.filter((s) => s.kg === kg).map((s) => s.reps)), kg };
+}
+
+/** Older records omit unrated moves from feels. Only a full list has reliable positions. */
+export function ratingsOf(g) {
+  if (g.ratings && typeof g.ratings === 'object' && !Array.isArray(g.ratings)) return g.ratings;
+  if (!Array.isArray(g.feels) || g.feels.length !== g.moves.length) return null;
+  return Object.fromEntries(g.moves.map((id, i) => [id, g.feels[i]]));
+}
+
+/** The latest completed work for each move supplies its whole target, including effort.
+ * A partial set can appear in best, so only use best when the move has no set log.
+ * The seed breaks ties when two workouts have exactly the same start time. */
+export function targetsFrom(gigs) {
+  const result = {};
+  const history = [...gigs].sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || b.seed - a.seed);
+  for (const g of history) {
+    const ratings = ratingsOf(g);
+    for (const id of g.moves) {
+      if (Object.hasOwn(result, id) || !Object.hasOwn(byId, id) || !byId[id].reps) continue;
+      const move = byId[id], logged = Array.isArray(g.sets) && g.sets.some((s) => s?.id === id);
+      const set = logged ? did(g.sets, id) : g.best?.[id];
+      if (!Number.isFinite(set?.reps) || set.reps <= 0 || set.open || !Number.isFinite(set.kg ?? 0)) continue;
+      const effort = ratings?.[id], progress = { [id]: set };
+      result[id] = effort ? adapt(move, progress, effort)[id] : target(move, progress);
+    }
+  }
+  return result;
+}

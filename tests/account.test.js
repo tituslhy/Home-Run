@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Account } from '../js/account.js';
 import { gigId, same, toRow } from '../js/sync.js';
-import { clean, DRAFT } from '../js/store.js';
+import { clean, load, restoreBackup, DRAFT } from '../js/store.js';
 
 const gig = (n, more = {}) => ({ date: new Date(1.79e12 + n * 36e5).toISOString(), title: 'Clam Jam', seed: n, bpm: 96, layers: ['drums'], moves: ['clam'], reps: 24, seconds: 480, place: 'gym', knee: 0, minutes: 8, best: { clam: 12 }, feels: ['good'], ...more });
 
@@ -112,8 +112,8 @@ test('settings: the account wins at first, then the last change wins, and names 
   assert.doesNotMatch(JSON.stringify(c.profiles), /Zebedina|Other/);
 });
 test('a tap on the laptop during a sync does not undo the phone\'s progress', async () => {
-  const c = cloud(), one = phone(c, { progress: { clam: { reps: 10, kg: 0 } } }), two = phone(c); await one.login(); await two.login();
-  one.state = { ...one.state, progress: { clam: { reps: 12, kg: 0 } } }; await one.account.sync();
+  const c = cloud(), one = phone(c, { gigs: [gig(1, { best: { clam: { reps: 9, kg: 0 } } })] }), two = phone(c); await one.login(); await two.login();
+  one.state = amend(one.state, one.state.gigs[0], 'clam', [{ reps: 11, kg: 0 }]); await one.account.sync();
   c.during = () => { c.during = null; two.state = { ...two.state, prefs: { ...two.state.prefs, minutes: 15 } }; };
   await two.account.sync(); await two.account.sync(); await one.account.sync();
   for (const p of [one, two]) { assert.equal(p.state.progress.clam.reps, 12); assert.equal(p.state.prefs.minutes, 15); }
@@ -127,7 +127,10 @@ test('a sync with no news uploads nothing and looks like no change', async () =>
 });
 test('one bad gig does not block the others', async () => {
   const c = cloud(); c.bad = gigId(gig(2));
-  const p = phone(c, { gigs: [gig(1), gig(2), gig(3)] }); await p.login();
+  const offline = gig(2, { moves: ['hinge'], best: { hinge: { reps: 9, kg: 8 } }, feels: [] });
+  const p = phone(c, { gigs: [gig(1), offline, gig(3)] }); await p.login();
+  assert.deepEqual(p.state.progress.hinge, { reps: 9, kg: 8 });
+  assert.equal(c.profiles.a.details.progress.hinge, undefined);
   assert.equal(c.gigs.a.size, 2);
   assert.equal(p.account.status().waiting, 1);
 });
@@ -158,7 +161,7 @@ test('signing out and deleting clear only when they should', async () => {
 test('a choice made while a sync is running is kept, even when it changes the same object', async () => {
   const c = cloud(), p = phone(c, { prefs: { minutes: 8, place: 'gym' } });
   await p.login();
-  p.state.progress.bridge = { reps: 12, kg: 0 }; // something to upload
+  p.state.prefs.minutes = 15; // something to upload
   const from = c.from;
   c.from = (table) => { const t = from(table); return { ...t, upsert: async (...a) => { p.state.prefs.place = 'home'; return t.upsert(...a); } }; };
   await p.account.sync();
@@ -202,7 +205,7 @@ test('deleting during a sync waits for it, so the record cannot come back', asyn
   assert.equal(c.gigs.a.size, 1);
 });
 test('deleting the only record also resets the targets, on every device', async () => {
-  const start = { gigs: [gig(1)], progress: { clam: { reps: 14, kg: 0 } }, forecast: { made: 'x', date: 'y', reps: 5 }, mild: true };
+  const start = { gigs: [gig(1, { best: { clam: { reps: 13, kg: 0 } } })], progress: { clam: { reps: 14, kg: 0 } }, forecast: { made: 'x', date: 'y', reps: 5 }, mild: true };
   const c = cloud(), one = phone(c, start), two = phone(c); await one.login(); await two.login();
   assert.equal(two.state.progress.clam.reps, 14);
   await one.account.remove(one.state.gigs[0]);
@@ -211,7 +214,7 @@ test('deleting the only record also resets the targets, on every device', async 
 });
 test('deleting on a phone that is out of date never touches newer gigs, targets or settings', async () => {
   const c = cloud(), a = phone(c, { gigs: [gig(1)], progress: { clam: { reps: 10, kg: 0 } } }), b = phone(c); await a.login(); await b.login();
-  b.state = { ...b.state, gigs: [...b.state.gigs, gig(2)], progress: { clam: { reps: 15, kg: 0 } }, prefs: { ...b.state.prefs, minutes: 25 } };
+  b.state = { ...b.state, gigs: [...b.state.gigs, gig(2, { best: { clam: { reps: 14, kg: 0 } } })], progress: { clam: { reps: 15, kg: 0 } }, prefs: { ...b.state.prefs, minutes: 25 } };
   await b.account.sync();
   assert.equal(await a.account.remove(a.state.gigs[0]), 'ok');
   await b.account.sync();
@@ -303,3 +306,51 @@ test('sync clears a stale target when a correction leaves only interrupted sets'
   assert.equal(two.state.progress.hinge, undefined);
   assert.equal(c.profiles.a.details.progress.hinge, undefined);
 });
+
+function orders(steps) {
+  if (!steps.length) return [[]];
+  return steps.flatMap((step) => orders(steps.filter((s) => s !== step)).map((rest) => [step, ...rest]));
+}
+
+for (const order of orders(['load', 'edit', 'restore', 'sync'])) {
+  test(`same workouts, same targets: ${order.join(' → ')}`, async (t) => {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => null } });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+      else delete globalThis.localStorage;
+    });
+    const row = { id: 'hinge', reps: 16, kg: 8 };
+    const original = gig(1, { moves: ['hinge', 'plank'], best: { hinge: { reps: 16, kg: 8 }, plank: { reps: 13, kg: 0 } },
+      sets: [row, { id: 'plank', reps: 13, kg: 0 }], feels: ['easy'] });
+    const partial = gig(2, { moves: ['hinge'], sets: [{ ...row, open: true }], best: { hinge: { reps: 16, kg: 8 } }, feels: ['easy'] });
+    const legacy = gig(3, { moves: ['bridge'], best: { bridge: { reps: 10, kg: 0 } }, feels: ['good'] });
+    const stale = { hinge: { reps: 14, kg: 15 }, plank: { reps: 15, kg: 0 }, clam: { reps: 14, kg: 0 } };
+    const backup = { v: 2, gigs: [legacy, partial, original], progress: stale };
+    const c = cloud(), p = phone(c, structuredClone(backup));
+    await p.login();
+    let split = false;
+    for (const step of order) {
+      p.state.progress = structuredClone(stale);
+      if (step === 'load') {
+        const save = JSON.stringify(p.state);
+        t.mock.method(globalThis.localStorage, 'getItem', () => save);
+        p.state = load();
+      }
+      if (step === 'restore') p.state = restoreBackup(p.state, backup);
+      if (step === 'sync') {
+        c.profiles.a.details.progress = structuredClone(stale);
+        assert.equal(await p.account.sync(), 'synced');
+        assert.deepEqual(c.profiles.a.details.progress, p.state.progress);
+      }
+      if (step === 'edit') {
+        const g = p.state.gigs.find((g) => g.seed === 1);
+        p.state = amend(p.state, g, 'hinge', [{ reps: 8, kg: 8 }, { reps: 8, kg: 8 }]);
+        split = true;
+      }
+      assert.deepEqual(p.state.progress, { hinge: { reps: split ? 8 : 14, kg: 8 }, plank: { reps: 13, kg: 0 }, bridge: { reps: 11, kg: 0 } }, step);
+      assert.deepEqual(p.state.gigs.find((g) => g.seed === 2), partial);
+      assert.deepEqual(p.state.gigs.find((g) => g.seed === 3), legacy);
+    }
+  });
+}

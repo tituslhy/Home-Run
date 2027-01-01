@@ -148,7 +148,7 @@ test('proof for a hold compares seconds, because every song has its own tempo', 
 test('a tampered backup cannot smuggle anything in through your progress', async () => {
   const evil = '<img src=x onerror=alert(1)>';
   const { progress } = clean({ gigs: [], progress: { bridge: { reps: evil, kg: 0 }, press: { reps: 10, kg: evil }, plank: null, [evil]: { reps: 9, kg: 0 }, pulldown: { reps: 12, kg: 27.5, x: evil } } });
-  assert.deepEqual(progress, { pulldown: { reps: 12, kg: 27.5 } });
+  assert.deepEqual(progress, {}); // even valid cached numbers have no workout behind them
   assert.deepEqual(clean({ progress: 'x' }).progress, {});
 });
 
@@ -201,7 +201,7 @@ test('next time starts from what you did, then how it felt nudges it', () => {
   assert.deepEqual(next([[3, 20], [9, 12]]), { reps: 9, kg: 12 }); // too heavy, so you went lighter
   assert.deepEqual(next([[30, 10]]), { reps: 14, kg: 10 });
   assert.deepEqual(next([[8, 10], [2, 10, true]]), { reps: 8, kg: 10 });
-  assert.deepEqual(next([[2, 10, true]]), { reps: 8, kg: 10 }); // the gig ended mid-set: that says nothing about you
+  assert.equal(next([[2, 10, true]]), undefined); // the gig ended mid-set: that says nothing about you
   assert.equal(did(undefined, 'hinge'), null);
   assert.equal(did([{ id: 'hinge', reps: '<img>', kg: 1 }, null], 'hinge'), null);
 });
@@ -220,13 +220,14 @@ test('the version on the home screen is the version phones download', async () =
   assert.equal(read('sw.js').match(/VERSION = 'dad-band-([^']+)'/)[1], version);
 });
 
-test('a plank saved at the old 20 second start moves up to the new one, once', () => {
-  const plank = (reps, more) => clean({ progress: { plank: { reps, kg: 0 } }, ...more });
-  assert.deepEqual([8, 10, 11, 14].map((n) => plank(n).progress.plank.reps), [12, 12, 12, 14]);
-  assert.equal(plank(6).progress.plank.reps, 6); // 20 seconds was already brutal
-  const now = plank(8);
-  now.progress.plank.reps = 10; // the new start was brutal
-  assert.equal(clean(JSON.parse(JSON.stringify(now))).progress.plank.reps, 10);
+test('old and current backups use the saved plank set, even with a different cached target', () => {
+  const g = gig(MON, 8, { moves: ['plank'], best: { plank: { reps: 8, kg: 0 } } });
+  for (const v of [1, 2]) {
+    const now = clean({ v, gigs: [g], progress: { plank: { reps: 17, kg: 0 } } });
+    assert.equal(now.progress.plank.reps, 8);
+    assert.deepEqual(clean(JSON.parse(JSON.stringify(now))).progress, now.progress);
+    assert.deepEqual(clean({ v, progress: now.progress }).progress, {});
+  }
 });
 
 test('a record says what you did, in the order you did it', () => {
@@ -457,4 +458,22 @@ test('an untouched copy keeps the actual duration when the original carry is sho
   const next = amend({ gigs: [g], progress: {} }, g, 'carry', [{ reps: 25, kg: 10 }, { reps: 35, kg: 10, source: -1, copyOf: 0 }]);
   assert.deepEqual(next.gigs[0].sets.map((s) => s.reps), [10, 13]);
   assert.deepEqual([next.gigs[0].reps, next.gigs[0].best.carry.reps, next.progress.carry.reps], [23, 13, 13]);
+});
+
+test('old unedited interrupted workouts never supply a rating or a best for next time', () => {
+  const prior = gig(MON, 8, { moves: ['hinge'], best: { hinge: { reps: 8, kg: 8 } }, feels: ['good'] });
+  const cut = gig(day(1), 8, { moves: ['hinge'], sets: [{ id: 'hinge', reps: 16, kg: 12, open: true }], best: { hinge: { reps: 16, kg: 12 } }, feels: ['easy'] });
+  const raw = { v: 2, gigs: [cut, prior], progress: { hinge: { reps: 14, kg: 30 } } };
+  const before = structuredClone(raw);
+  assert.deepEqual(clean(raw).progress, { hinge: { reps: 9, kg: 8 } });
+  assert.deepEqual(raw, before);
+  assert.deepEqual(clean({ ...raw, gigs: [cut] }).progress, {});
+});
+
+test('the workout order on disk cannot decide the winner for simultaneous moves', () => {
+  const a = gig(MON, 8, { seed: 123, moves: ['bridge'], best: { bridge: { reps: 15, kg: 0 } } });
+  const b = gig(MON, 8, { seed: 234, moves: ['bridge'], best: { bridge: { reps: 10, kg: 0 } } });
+  const first = clean({ gigs: [a, b] }).progress, second = clean({ gigs: [b, a] }).progress;
+  assert.deepEqual(first, second);
+  assert.ok([10, 15].includes(first.bridge.reps));
 });

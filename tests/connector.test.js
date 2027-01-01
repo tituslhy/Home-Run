@@ -102,7 +102,7 @@ test('first, best and latest for each move, and the targets for next time', () =
   const at = (date, reps, kg) => gig(date, { place: 'gym', moves: ['hinge'], sets: [{ id: 'hinge', reps, kg }], best: { hinge: { reps, kg } } });
   const s = getStats([at('2026-12-20', 12, 10), at('2026-12-01', 10, 8), at('2026-12-10', 8, 14)], { progress: { hinge: { reps: 9, kg: 14 }, plank: { reps: 12, kg: 0 } } }, {}, when);
   assert.deepEqual(s.moves, [{ name: 'Dumbbell deadlift', workouts: 3, first: { date: '2026-12-01', reps: 10, kg_per_hand: 8 }, best: { date: '2026-12-10', reps: 8, kg_per_hand: 14 }, latest: { date: '2026-12-20', reps: 12, kg_per_hand: 10 } }]);
-  assert.deepEqual(s.right_now.next_targets, [{ name: 'Dumbbell deadlift', reps: 9, kg_per_hand: 14 }, { name: 'Plank', seconds: 30 }]);
+  assert.deepEqual(s.right_now.next_targets, [{ name: 'Dumbbell deadlift', reps: 13, kg_per_hand: 10 }]);
 });
 test('sets nobody kept are called a minimum, and an empty account is not a crash', () => {
   const s = getStats([gig('2026-12-30', { sets: undefined })], {}, {}, when);
