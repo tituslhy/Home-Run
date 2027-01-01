@@ -59,11 +59,16 @@ export class Account {
       if (gone.size) this.setState(clean({ ...this.getState(), gigs: this.getState().gigs.filter((g) => !gone.has(gigId(g))) }));
       const edits = Object.fromEntries(rows.filter((r) => r.details?.edited).map((r) => [r.id, r.details.edited]));
       const fresh = this.getState().gigs.filter((g) => !here.has(gigId(g))), added = await this.#push(fresh);
-      for (const g of fresh) if (g.edited && added.includes(gigId(g))) edits[gigId(g)] = g.edited;
+      // Keep the versions that actually reached the server. Another edit can arrive while we wait.
+      const accepted = fresh.filter((g) => added.includes(gigId(g)));
+      for (const g of accepted) if (g.edited) edits[gigId(g)] = g.edited;
       const there = [...here, ...added];
       for (const g of waiting(this.getState().gigs.filter((x) => here.has(gigId(x))), there, edits)) {
         const { id, details } = toRow(g), { error } = await this.client.from('gigs').update({ details }).eq('id', id);
-        if (!error) edits[id] = g.edited; else if (isOffline(error)) throw error; // anything else: it stays on the phone and tries again next time
+        if (!error) {
+          edits[id] = g.edited;
+          accepted.push(g);
+        } else if (isOffline(error)) throw error; // anything else: it stays on the phone and tries again next time
       }
       const cleared = gone.size && !rows.length; // the last record was deleted: targets start fresh everywhere
       if (!cleared) this.note({ sent: there, edits });
@@ -72,10 +77,6 @@ export class Account {
       const before = structuredClone(toProfile(this.getState())); // a copy: a tap changes the original while we wait
       const theirs = clean({ gigs: rows.flatMap((r) => { try { return [fromRow(r)]; } catch { return []; } }) }).gigs;
       const merged = mergeProfile(this.meta.base, before, remote);
-      const accepted = this.getState().gigs.filter((g) => {
-        const id = gigId(g);
-        return (here.has(id) || added.includes(id)) && (!g.edited || edits[id] === g.edited);
-      });
       // Older clients still expect progress in the profile. Only uploaded history goes into it.
       merged.progress = targetsFrom(mergeGigs(accepted, theirs));
       if (!same(merged, saved)) must(await this.client.from('profiles').upsert({ user_id: owner, details: merged, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }));

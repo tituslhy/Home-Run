@@ -64,7 +64,10 @@ const spoken = (m, { reps, kg }) => ({ [m.hold ? 'seconds' : m.sides ? 'reps_per
 function moveOf(g, id, felt) {
   if (!known(id)) return { name: Object.hasOwn(byId, id) ? byId[id].name : String(id) };
   const real = itsSets(g, id), sets = setsOf(g, id).map((s, i) => ({ ...spoken(byId[id], s), ...(real[i]?.open && { cut_short: true }) }));
-  return { name: byId[id].name, ...(felt && { felt }), ...(real.length ? { sets } : { best_set_only: sets[0] ?? null }) };
+  const move = { name: byId[id].name, ...(felt && { felt }) };
+  if (!real.length || real[0].bestOnly) move.best_set_only = sets.shift() ?? null;
+  if (sets.length) move.sets = sets;
+  return move;
 }
 export function workout(g, tz) {
   const { date, time } = local(g.date, tz), base = { date, time, type: typeOf(g), title: String(g.title ?? '') };
@@ -79,7 +82,7 @@ export function workout(g, tz) {
 }
 
 const NOTES = [
-  [(w) => w.moves?.some((m) => 'best_set_only' in m), 'best_set_only means an older workout that kept only the best set of that move. There were probably more sets, and nobody knows how many.'],
+  [(w) => w.moves?.some((m) => 'best_set_only' in m), 'best_set_only is the one set an older workout kept. There were probably more sets, and nobody knows how many. Any sets listed separately were added later.'],
   [(w) => w.felt_but_not_known_for_which_move, 'Where felt_but_not_known_for_which_move appears, some moves were not rated, so the ratings cannot be matched to moves.'],
   [(w) => w.moves?.some((m) => m.sets?.some((s) => s.cut_short)), 'cut_short means the workout ended in the middle of that set.'],
 ];
@@ -121,14 +124,18 @@ export function getStats(gigs, _profile, args, { tz, now }) {
   for (const { g, day } of [...list].sort((a, b) => Date.parse(a.g.date) - Date.parse(b.g.date))) {
     if (isOuting(g)) continue;
     const ids = g.moves.filter(known);
-    if (ids.some((id) => !itsSets(g, id).length)) bestOnly++;
+    let incomplete = false;
     for (const id of ids) {
-      byId[id].works.forEach((a, i) => { areas[a] ??= { as_main_area: 0, as_helper: 0 }; areas[a][i ? 'as_helper' : 'as_main_area'] += itsSets(g, id).length; });
+      const rows = itsSets(g, id);
+      if (!rows.length || rows[0].bestOnly) incomplete = true;
+      const recorded = rows.filter((s) => !s.bestOnly).length;
+      byId[id].works.forEach((a, i) => { areas[a] ??= { as_main_area: 0, as_helper: 0 }; areas[a][i ? 'as_helper' : 'as_main_area'] += recorded; });
       const did = measure(id, g);
       if (!did) continue;
       const it = { day, did }, m = moves.get(id) ?? { times: 0, first: it, best: it };
       moves.set(id, { times: m.times + 1, first: m.first, best: better(m.best.did, did) ? it : m.best, latest: it });
     }
+    if (incomplete) bestOnly++;
     if (KNEE[g.knee]) knees[day] = Math.max(knees[day] ?? 0, g.knee);
   }
   const knee = (k) => Object.keys(knees).filter((d) => knees[d] === k);
@@ -138,7 +145,7 @@ export function getStats(gigs, _profile, args, { tz, now }) {
 
   return {
     timezone: tz, today, from, to, ...count(list), by_type: types(list, true), weeks,
-    sets_by_area: areas, ...(bestOnly && { sets_are_a_minimum: `${bestOnly} older workouts kept only the best set of each move, so their sets are not in sets_by_area.` }),
+    sets_by_area: areas, ...(bestOnly && { sets_are_a_minimum: `${bestOnly} older workouts have incomplete logs. sets_by_area counts recorded sets, including later additions, and excludes best-set summaries.` }),
     total_reps: list.reduce((t, { g }) => t + (Number(g.reps) || 0), 0),
     knee_days: { good: knee(0).length, grumbly: knee(1), angry: knee(2) },
     moves: [...moves].map(([id, m]) => ({ name: byId[id].name, workouts: m.times, first: show(id, m.first), best: show(id, m.best), latest: show(id, m.latest) })),

@@ -374,9 +374,16 @@ function renderFix() {
   }).join('');
   showFix();
 }
+// Rebuilding the rows must never discard a typo in a set you are keeping.
+function checkFix(removing) {
+  const bad = [...$('fixsets').querySelectorAll('[aria-invalid=true]')].find((input) => !removing?.contains(input));
+  if (!bad) return true;
+  $('fixnote').textContent = "That number doesn't look right.";
+  bad.focus();
+  return false;
+}
 $('fixadd').onclick = () => {
-  const bad = $('fixsets').querySelector('[aria-invalid=true]');
-  if (bad) { bad.focus(); return; }
+  if (!checkFix()) return;
   const { reps, kg, source, copyOf } = fix.sets.at(-1);
   fix.sets.push({ reps, kg, source: -1, copyOf: copyOf ?? source });
   renderFix();
@@ -395,17 +402,24 @@ function setFix(step, n) {
   fix.sets[i][key] = n;
   if (key === 'kg') for (let j = i + 1; fix.sets[j]?.kg === was; j++) fix.sets[j].kg = n;
 }
-$('fixsets').addEventListener('focusin', (e) => { if (e.target.matches('input')) makeRoom(e.target); });
+$('fixsets').addEventListener('focusin', (e) => {
+  if (!e.target.matches('input')) return;
+  if (!e.target.hasAttribute('aria-invalid')) makeRoom(e.target);
+});
 $('fixsets').addEventListener('focusout', (e) => {
   if (!e.target.matches('input')) return;
   const step = e.target.closest('.step'), n = reading(e.target.value, bounds(step.dataset.key));
   if (n !== null) setFix(step, n);
-  else if (e.target.value) e.target.setAttribute('aria-invalid', true);
+  if (n === null && e.target.value) e.target.setAttribute('aria-invalid', true);
+  else e.target.removeAttribute('aria-invalid');
   showFix();
 });
 $('fixsets').onclick = (e) => {
+  if (e.target.matches('input[aria-invalid=true]')) { e.target.select(); return; }
   if (e.target.dataset.remove !== undefined) {
-    fix.sets.splice(+e.target.closest('li').dataset.set, 1);
+    const row = e.target.closest('li');
+    if (!checkFix(row)) return;
+    fix.sets.splice(+row.dataset.set, 1);
     renderFix();
     return;
   }
@@ -419,8 +433,7 @@ $('fixsets').onclick = (e) => {
 $('fixform').onsubmit = (e) => {
   e.preventDefault();
   if (document.activeElement.matches('#fixsets input')) document.activeElement.blur(); // counts what you were typing
-  const bad = $('fixsets').querySelector('[aria-invalid=true]');
-  if (bad) { $('fixnote').textContent = 'That number doesn\'t look right.'; bad.focus(); return; }
+  if (!checkFix()) return;
   const r = state.gigs.find((g) => gigId(g) === fix.gig), was = r && setsOf(r, fix.id);
   // A replacement may have the same numbers as an interrupted set, but it is complete.
   const changed = fix.sets.some(({ source }, i) => source !== i) || !same(was, fix.sets.map(({ reps, kg }) => ({ reps, kg })));

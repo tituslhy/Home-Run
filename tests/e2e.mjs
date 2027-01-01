@@ -345,6 +345,14 @@ const jobs = {
     let s = await saved();
     assert.deepEqual([s.gigs[0].best.goblet, s.gigs[0].reps, s.progress.goblet], [{ reps: 8, kg: 12.5 }, 127, { reps: 8, kg: 12.5 }]);
     await page.click('[aria-label="Edit Dumbbell deadlift"]');
+    await box(0, 'reps').fill('999');
+    await page.click('[data-set="1"] [data-remove]');
+    assert.equal(await box(0, 'reps').inputValue(), '999');
+    assert.equal(await box(0, 'reps').getAttribute('aria-invalid'), 'true');
+    assert.equal(await page.locator('#fixsets li').count(), 3);
+    await page.click('#fixform .big');
+    assert.ok(await page.locator('#fix').isVisible());
+    await box(0, 'reps').fill('8');
     await box(1, 'kg').click(); await page.keyboard.type('12'); await page.keyboard.press('Tab'); // carries on to set 3, not back to set 1
     assert.deepEqual([await box(0, 'kg').inputValue(), await box(2, 'kg').inputValue()], ['10', '12']);
     await page.click('#fixadd');

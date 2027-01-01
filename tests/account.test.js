@@ -25,11 +25,11 @@ function cloud() {
     delete: () => ({ eq: async (_, id) => { c.calls.push(['delete', id]); if (c.down) return { error: net }; mine().delete(id); if (c.lost) { c.down = true; return { error: net }; } return { error: null }; } }),
     select: () => {
       let after = '';
-      const q = { order: () => q, gt: (_, id) => { after = id; return q; }, limit: async (n) => { await c.during?.(); return c.down ? { data: null, error: net } : { data: [...mine().values()].filter((r) => r.id > after).sort((x, y) => (x.id < y.id ? -1 : 1)).slice(0, n), error: null }; },
+      const q = { order: () => q, gt: (_, id) => { after = id; return q; }, limit: async (n) => { await c.during?.(); return c.down ? { data: null, error: net } : { data: structuredClone([...mine().values()].filter((r) => r.id > after).sort((x, y) => (x.id < y.id ? -1 : 1)).slice(0, n)), error: null }; },
         maybeSingle: async () => (c.down ? { data: null, error: net } : { data: c.profiles[c.user] ? shuffled(c.profiles[c.user]) : null, error: null }) };
       return q;
     },
-    update: (more) => ({ eq: async (_, id) => { c.calls.push(['update', id]); if (c.down) return { error: net }; if (c.locked) return { error: { code: '42501', message: 'permission denied' } }; if (mine().has(id)) Object.assign(mine().get(id), structuredClone(more)); return { error: null }; } }),
+    update: (more) => ({ eq: async (_, id) => { c.calls.push(['update', id]); c.duringUpdate?.(); if (c.down) return { error: net }; if (c.locked) return { error: { code: '42501', message: 'permission denied' } }; if (mine().has(id)) Object.assign(mine().get(id), structuredClone(more)); return { error: null }; } }),
     upsert: async (rows, opts) => {
       c.calls.push([table, opts]);
       if (c.down) return { error: net };
@@ -354,3 +354,22 @@ for (const order of orders(['load', 'edit', 'restore', 'sync'])) {
     }
   });
 }
+
+test('an edit during upload stays pending and the profile matches the uploaded revision', async () => {
+  const row = { id: 'hinge', reps: 8, kg: 8 };
+  const record = gig(1, { moves: ['hinge'], feels: [], reps: 8, sets: [row], best: { hinge: { reps: 8, kg: 8 } } });
+  const c = cloud(), p = phone(c, { gigs: [record] });
+  await p.login();
+  const correct = (n) => {
+    p.state = amend(p.state, p.state.gigs[0], 'hinge', [{ reps: n, kg: 8 }], `2027-01-01T00:00:${n}Z`);
+  };
+  correct(10);
+  c.duringUpdate = () => { c.duringUpdate = null; correct(12); };
+  await p.account.sync();
+  const remote = () => [c.gigs.a.get(gigId(record)).details.sets[0].reps, c.profiles.a.details.progress.hinge.reps];
+  assert.deepEqual(remote(), [10, 10]);
+  assert.deepEqual([p.state.gigs[0].sets[0].reps, p.state.progress.hinge.reps, p.account.status().waiting], [12, 12, 1]);
+  await p.account.sync();
+  assert.deepEqual(remote(), [12, 12]);
+  assert.equal(p.account.status().waiting, 0);
+});
