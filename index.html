@@ -19,7 +19,7 @@
   <section class="poster">
     <canvas id="poster">A strong dad in a headband lifting a guitar to the sky, with his two girls cheering</canvas>
     <h1>Dad Band</h1>
-    <small id="version">v0.1.14</small>
+    <small id="version">v0.1.15</small>
     <div id="heat">
       <span class="now"><b id="deg"></b><span id="venue"></span></span>
       <span id="mood" aria-live="polite"></span>
@@ -50,6 +50,7 @@
       <p id="focusnote" role="status"></p>
     </form>
     <p id="rescued" role="status"></p>
+    <div class="estimate" id="rescuedkcal" hidden><span></span><button class="setweight" hidden>Set weight for calorie estimates</button></div>
     <p id="quote"></p>
     <button id="play" class="big">Turn up the heat</button>
     <button id="log" class="quiet" data-open="outing">Log a walk or a ride</button>
@@ -70,6 +71,7 @@
   <div class="top"><h2 id="shelf-title">Your records</h2><button class="icon" data-close autofocus aria-label="Close">&times;</button><p id="shelfmsg" role="status"></p></div>
   <div class="in">
     <p id="shelfnote"></p>
+    <button class="setweight" id="shelfweight" hidden>Set weight for calorie estimates</button>
     <div id="records"></div>
     <div id="stats"></div>
   </div>
@@ -105,6 +107,10 @@
   <div class="in">
     <label class="row"><span>Coach talks out loud</span><input type="checkbox" id="voice"></label>
     <label class="row"><span>Small ears nearby (no swearing)</span><input type="checkbox" id="mild"></label>
+    <div>
+      <label class="row"><span>Body weight (kg)</span><input id="weight" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="Optional" aria-describedby="weightnote"></label>
+      <p class="small" id="weightnote">For calorie estimates. New workouts save the weight you enter. Older ones use your current weight.</p>
+    </div>
     <label class="row"><span>The big one's name</span><input id="big" maxlength="14" autocomplete="off"></label>
     <label class="row"><span>The little one's name</span><input id="little" maxlength="14" autocomplete="off"></label>
     <section id="nudges" hidden>
@@ -187,6 +193,7 @@
   <p id="proof"></p>
   <p id="promo"></p>
   <p id="credits"></p>
+  <div class="estimate" id="creditskcal" hidden><span></span><button class="setweight" hidden>Set weight for calorie estimates</button></div>
   <button id="listen" class="big">Play my song</button>
   <div class="pair"><button id="keep" class="quiet">Save as audio</button><button id="home2" class="quiet">Done</button></div>
 </main>

@@ -14,7 +14,7 @@ export function gigId(gig) {
   return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 }
 
-const FIELDS = ['title', 'seed', 'bpm', 'layers', 'moves', 'reps', 'seconds', 'place', 'knee', 'minutes', 'best', 'sets', 'feels', 'ratings', 'edited', 'kind', 'effort', 'km', 'family', 'by'];
+const FIELDS = ['title', 'seed', 'bpm', 'layers', 'moves', 'reps', 'seconds', 'weightKg', 'place', 'knee', 'minutes', 'best', 'sets', 'feels', 'ratings', 'edited', 'kind', 'effort', 'km', 'family', 'by'];
 /** What the account stores for a gig: listed fields only, and never a daughter's guest credit. */
 export function toRow(gig) {
   const details = Object.fromEntries(FIELDS.filter((k) => gig[k] !== undefined).map((k) => [k, gig[k]]));

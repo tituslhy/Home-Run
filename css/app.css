@@ -109,7 +109,12 @@ legend{font-weight:800;padding:0;margin-bottom:4px;font-size:16px}
 #records .on svg{box-shadow:0 0 0 5px var(--yellow)}
 #records b{display:block;line-height:1.2;margin-top:8px;font-size:16px;overflow-wrap:anywhere}
 #records small{font-size:14px;color:#dcc3e6}
-#records .out small{display:block}
+#records .out small,#records .kcal{display:block}
+.estimate,.setweight{font-size:14px}
+.setweight{background:none;padding:0;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+#shelfweight{color:#dcc3e6;margin-bottom:8px}
+#rescuedkcal{color:var(--white)}
+#weightnote{margin-top:4px;color:#dcc3e6}
 #records>div:has(details[open]){grid-column:1/-1}
 #records>div:has(details[open])>[data-play]{width:calc(50% - 8px);max-width:210px}
 #records summary{min-height:44px;display:list-item;padding:12px 0;line-height:20px;font-weight:700;cursor:pointer}

@@ -1,3 +1,4 @@
+import { validWeight } from './calories.js';
 // Walks and gym-bike rides: written down afterwards, never played. No DOM, because the Claude connector uses these rules too.
 import { OUTINGS } from './copy.js';
 
@@ -20,11 +21,12 @@ export function problem({ kind, minutes, start, effort, km }, now = new Date()) 
 }
 
 /** A gig row with nothing to play, so every older version of the app can keep it. Check it with problem() first. */
-export function makeOuting({ kind, minutes, start, seed, effort, km, family, by }, gigs = []) {
+export function makeOuting({ kind, weightKg, minutes, start, seed, effort, km, family, by }, gigs = []) {
   const { titles } = OUTINGS[kind], used = new Set(gigs.map((g) => g.title)), fresh = titles.filter((t) => !used.has(t));
   const list = fresh.length ? fresh : titles;
   return {
     date: new Date(start).toISOString(), kind, title: list[seed % list.length], seed, bpm: 96, layers: [], moves: [], reps: 0, minutes, seconds: minutes * 60,
+    ...(validWeight(weightKg) && { weightKg }),
     ...(effort && { effort }), ...(km && { km }), ...(family && kind === 'walk' && { family: true }), ...(by && { by }),
   };
 }

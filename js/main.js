@@ -1,3 +1,4 @@
+import { aboutKcal, calories, validWeight } from './calories.js';
 import { AREAS, byId } from './moves.js';
 import { makePlan, swapFor, toppedUp, SWITCH_BARS } from './plan.js';
 import { amend, bank, cameTrue, forecast, heatAt, heatOf, holdSeconds, journey, lastGig, proof, reading, recap, room, roomAt, itsSets, setsOf, suggest } from './progress.js';
@@ -235,18 +236,32 @@ function renderToday() {
   const date = new Date(last.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   $('last').innerHTML = `<b>Last gig: ${ago}${last.days ? ` (${esc(date)})` : ''}</b><span>${esc(copy.nudge(last))}</span>`;
 }
+function recordCalories(r) {
+  const text = aboutKcal(calories(r, state.prefs.weightKg));
+  return text ? `<small class="kcal">${text}</small>` : '';
+}
+
+function showCalories(id, r) {
+  const box = $(id), text = aboutKcal(calories(r, state.prefs.weightKg));
+  box.querySelector('span').textContent = text;
+  box.querySelector('button').hidden = !!text || validWeight(state.prefs.weightKg) || !(r.seconds > 0);
+  box.hidden = !text && box.querySelector('button').hidden;
+}
+
 function renderShelf() {
+  $('shelfweight').hidden = validWeight(state.prefs.weightKg) || !state.gigs.some((g) => g.seconds > 0 && !validWeight(g.weightKg));
   const n = state.gigs.length, { soldOut, name } = room(state.gigs);
   $('shelfbtn').textContent = n ? `Records (${n})` : 'Records';
   $('shelfnote').textContent = !n ? 'Empty, for now. Every workout you finish becomes a record here.'
     : soldOut.length ? `Sold out for good: ${soldOut.join(', ')}. Now playing: ${name}.` : `Now playing: ${name}. It never cools down between gigs.`;
   const seen = [...$('records').querySelectorAll('details')], open = new Set(seen.filter((d) => d.open).map((d) => d.dataset.gig));
   const list = [...state.gigs].reverse(), newest = list.find((r) => !isOuting(r));
-  $('records').innerHTML = list.map((r) => `<div>${sleeve(r)}${whatYouDid(r, open.has(gigId(r)) || (r === newest && !seen.some((d) => d.dataset.gig === gigId(r))))}<button data-drop="${gigId(r)}" aria-label="Delete ${esc(r.title)}">Delete</button></div>`).join('');
+  $('records').innerHTML = list.map((r) => `<div>${sleeve(r)}${recordCalories(r)}${whatYouDid(r, open.has(gigId(r)) || (r === newest && !seen.some((d) => d.dataset.gig === gigId(r))))}<button data-drop="${gigId(r)}" aria-label="Delete ${esc(r.title)}">Delete</button></div>`).join('');
   const sum = (k) => state.gigs.reduce((t, r) => t + (Number(r[k]) || 0), 0);
   $('stats').innerHTML = n ? [[n, n === 1 ? 'gig' : 'gigs'], [sum('reps').toLocaleString(), 'reps'], [Math.round(sum('seconds') / 60).toLocaleString(), 'min on stage']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') : '';
 }
 function renderSettings() {
+  $('weight').value = state.prefs.weightKg ?? '';
   $('voice').checked = state.voice;
   $('mild').checked = state.mild;
   $('big').value = state.names.big;
@@ -255,6 +270,28 @@ function renderSettings() {
 }
 function renderHome() { newPlan(); renderToday(); renderPicks(); renderList(); renderHeat(); renderShelf(); renderSettings(); }
 const keep = () => { save(state); copy.configure(state); $('backup').value = JSON.stringify(state); syncSoon(); };
+
+$('weight').onchange = ({ target }) => {
+  const value = target.value.trim();
+  const kg = value ? reading(value, { min: 0.01, max: 1000 }) : null;
+  if (value && kg === null) {
+    target.value = state.prefs.weightKg ?? '';
+    $('weightnote').textContent = 'Enter a positive weight in kg up to 1,000, or leave it blank.';
+    return;
+  }
+  state.prefs.weightKg = kg;
+  target.value = kg ?? '';
+  $('weightnote').textContent = 'New workouts save this weight. Older ones use your current weight.';
+  keep();
+  renderShelf();
+  if (record) showCalories('creditskcal', record);
+  if (rescued) showCalories('rescuedkcal', rescued);
+};
+for (const link of document.querySelectorAll('.setweight')) link.onclick = () => {
+  if ($('shelf').open) $('shelf').close();
+  document.querySelector('[data-open=settings]').click();
+  $('weight').focus();
+};
 
 $('picks').addEventListener('submit', (e) => e.preventDefault());
 $('picks').addEventListener('change', ({ target: { name, value, checked } }) => {
@@ -507,7 +544,7 @@ $('outingform').onsubmit = (e) => {
     ({ minutes: minutesBox, km: $('outkm') }[wrong] ?? $('outstart')).focus();
     return;
   }
-  const r = makeOuting({ ...it, seed: Math.floor(Math.random() * 1e6) }, state.gigs), before = room(state.gigs);
+  const r = makeOuting({ ...it, weightKg: state.prefs.weightKg, seed: Math.floor(Math.random() * 1e6) }, state.gigs), before = room(state.gigs);
   state = { ...state, gigs: mergeGigs(state.gigs, [r]) };
   keep();
   const after = room(state.gigs), degrees = Math.round(heatOf(r) * 10) / 10;
@@ -515,6 +552,8 @@ $('outingform').onsubmit = (e) => {
   view = 'now';
   renderHome();
   $('rescued').textContent = `"${r.title}" is on the shelf. The room is ${degrees}\u00b0 warmer.${after.venue > before.venue ? ` ${before.name}: sold out for good!` : ''}${save(state) ? '' : ' (This browser wouldn\'t save it, sorry.)'}`;
+  rescued = r;
+  showCalories('rescuedkcal', rescued);
 };
 
 // -- the show --------------------------------------------------------------------------------------------
@@ -530,6 +569,8 @@ $('play').onclick = async () => {
   coach.unlock();
   go('show');
   $('rescued').textContent = '';
+  rescued = null;
+  $('rescuedkcal').hidden = true;
   gig = {
     session: new Session(plan), song: compose(plan.seed), queue: [], now: null, n: 0, total: 0,
     next: null, clock: new Clock(), roadie: new Roadie(), hype: 0.2, flash: 0, bits: [], feels: {}, last: null, view: 0,
@@ -867,6 +908,7 @@ function recordNow() {
   }
   return {
     date: new Date(gig.clock.began).toISOString(), title: gig.title, seed: p.seed, bpm: p.bpm, layers: s.layers.length ? [...s.layers] : ['drums'], moves: done, reps: s.reps,
+    ...(validWeight(state.prefs.weightKg) && { weightKg: state.prefs.weightKg }),
     seconds: Math.round(gig.clock.seconds()), place: p.place, knee: p.knee,
     minutes: p.minutes, best: { ...s.best }, sets: s.savedSets, feels: done.map((id) => gig.feels[id]).filter(Boolean),
   };
@@ -886,6 +928,7 @@ function finish() {
   $('sleeve').innerHTML = cover(record.seed);
   $('song').textContent = title;
   $('credits').textContent = `${record.reps} reps, ${Math.max(1, Math.round(record.seconds / 60))} min, ${layers.length} instruments. All of them you.${kept ? '' : ' (This browser wouldn\'t save it, sorry.)'}`;
+  showCalories('creditskcal', record);
   const after = room(state.gigs), boiled = after.venue > before.venue;
   const [from, to] = [shown(before.degrees), boiled ? 100 : shown(after.degrees)];
   $('heatup').firstElementChild.textContent = from === to ? `${to}\u00b0 and rising` : `${from}\u00b0 \u2192 ${to}\u00b0`;
@@ -1115,11 +1158,14 @@ function letIn(id, door, says) {
 letIn('claude', new Claude({ client }), words('Claude', 'read your workouts, and add walks and rides.'));
 letIn('reader', new Claude({ client, table: 'reader_keys' }), words('BellyAbs', 'see your workouts.'));
 
+let rescued = null;
 const cutOff = takeDraft(); // the phone closed the app halfway through a gig
 if (cutOff) {
   bank(state, cutOff);
   save(state);
   $('rescued').textContent = `Your last gig got cut off, so I saved it. All ${cutOff.record.reps} reps count.`;
+  rescued = cutOff.record;
+  showCalories('rescuedkcal', rescued);
 }
 renderHome();
 renderAccount();

@@ -1,3 +1,4 @@
+import { aboutKcal, calories } from '../../../js/calories.js';
 // What the Claude connector says and saves. Nothing in here touches the network or the database, so node --test covers it.
 // The server's clock is in UTC, so every day, week and time in here is worked out in the owner's own time zone.
 import { byId } from '../../../js/moves.js';
@@ -69,9 +70,10 @@ function moveOf(g, id, felt) {
   if (sets.length) move.sets = sets;
   return move;
 }
-export function workout(g, tz) {
+export function workout(g, tz, weightKg = undefined) {
   const { date, time } = local(g.date, tz), base = { date, time, type: typeOf(g), title: String(g.title ?? '') };
-  const extras = { ...(g.effort && { effort: g.effort }), ...(g.km > 0 && { km: g.km }), ...(g.family === true && { with_family: true }), ...(g.by === 'claude' && { logged_by_claude: true }) };
+  const estimate = aboutKcal(calories(g, weightKg));
+  const extras = { ...(estimate && { estimated_calories: estimate }), ...(g.effort && { effort: g.effort }), ...(g.km > 0 && { km: g.km }), ...(g.family === true && { with_family: true }), ...(g.by === 'claude' && { logged_by_claude: true }) };
   if (isOuting(g)) return { ...base, minutes_actual: minutes(g), ...(g.kind === 'bike' && { areas: ['legs'] }), ...extras };
   const ratings = ratingsOf(g), feels = Array.isArray(g.feels) ? g.feels : [];
   return {
@@ -81,7 +83,9 @@ export function workout(g, tz) {
   };
 }
 
+const calorieNote = 'Calorie ranges are estimates based on activity type, body weight and actual time. Only workouts with all three are included.';
 const NOTES = [
+  [(w) => w.estimated_calories, calorieNote],
   [(w) => w.moves?.some((m) => 'best_set_only' in m), 'best_set_only is the one set an older workout kept. There were probably more sets, and nobody knows how many. Any sets listed separately were added later.'],
   [(w) => w.felt_but_not_known_for_which_move, 'Where felt_but_not_known_for_which_move appears, some moves were not rated, so the ratings cannot be matched to moves.'],
   [(w) => w.moves?.some((m) => m.sets?.some((s) => s.cut_short)), 'cut_short means the workout ended in the middle of that set.'],
@@ -89,12 +93,12 @@ const NOTES = [
 const inside = (gigs, from, to, tz) => gigs.map((g) => ({ g, day: local(g.date, tz).date })).filter(({ day }) => day >= from && day <= to);
 
 /** @param {{ from?: string, to?: string, skip?: number }} args */
-export function getWorkouts(gigs, args, { tz, now }) {
+export function getWorkouts(gigs, args, { tz, now, weightKg = undefined }) {
   const { from: first, to: last, skip = 0 } = args;
   const to = last ?? local(now, tz).date, from = first ?? shift(to, -29);
   if (from > to) throw new Mistake('from must not be after to.');
   const all = inside(gigs, from, to, tz).map(({ g }) => g).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
-  const workouts = all.slice(skip, skip + MOST).map((g) => workout(g, tz)), left = Math.max(0, all.length - skip - MOST);
+  const workouts = all.slice(skip, skip + MOST).map((g) => workout(g, tz, weightKg)), left = Math.max(0, all.length - skip - MOST);
   return {
     timezone: tz, from, to, total: all.length, workouts, older_ones_not_shown: left,
     ...(left && { how_to_get_them: `Call get_workouts again with from ${from}, to ${to} and skip ${skip + MOST}.` }),
@@ -142,13 +146,20 @@ function strengthStats(list) {
 }
 
 /** @param {{ from?: string, to?: string }} args */
-export function getStats(gigs, _profile, args, { tz, now }) {
+export function getStats(gigs, _profile, args, { tz, now, weightKg = undefined }) {
   const { from: first, to: last } = args;
   const today = local(now, tz).date, to = last && last < today ? last : today, from = first ?? shift(monday(to), -77);
   if (from > to) throw new Mistake(first > today ? 'from is in the future.' : 'from must not be after to.');
   const list = inside(gigs, from, to, tz), past = inside(gigs, '0000-01-01', today, tz).sort((a, b) => Date.parse(a.g.date) - Date.parse(b.g.date));
 
-  const count = (some) => ({ workouts: some.length, minutes: round(some.reduce((t, { g }) => t + minutes(g), 0)) });
+  const count = (some) => {
+    const totals = { workouts: some.length, minutes: round(some.reduce((t, { g }) => t + minutes(g), 0)) };
+    const ranges = some.map(({ g }) => calories(g, weightKg)).filter(Boolean);
+    if (!ranges.length) return totals;
+    const sum = ranges.reduce(([lo, hi], [a, b]) => [lo + a, hi + b], [0, 0]);
+    return { ...totals, estimated_calories: aboutKcal(sum), workouts_with_estimates: ranges.length };
+  };
+  const overall = count(list);
   const types = (some, empty) => Object.fromEntries([...TYPES, 'unknown'].map((t) => [t, count(some.filter(({ g }) => typeOf(g) === t))]).filter(([t, c]) => c.workouts || (empty && t !== 'unknown')));
   const weeks = [], began = past[0]?.day; // no empty weeks from before the very first workout
   if (began) for (let w = monday(from > began ? from : began); w <= to; w = shift(w, 7)) {
@@ -160,7 +171,8 @@ export function getStats(gigs, _profile, args, { tz, now }) {
   const ago = (some) => (some.length ? between(some.at(-1).day, today) : null);
 
   return {
-    timezone: tz, today, from, to, ...count(list), by_type: types(list, true), weeks,
+    timezone: tz, today, from, to, ...overall, by_type: types(list, true), weeks,
+    ...(overall.estimated_calories && { notes: [calorieNote] }),
     ...strengthStats(list),
     total_reps: list.reduce((t, { g }) => t + (Number(g.reps) || 0), 0),
     right_now: {
@@ -177,7 +189,7 @@ const WRONG = {
 const end = (g) => Date.parse(g.date) + (Number(g.minutes) || 0) * MINUTE;
 
 /** Decides what happens to a new walk or ride. Only a 'saved' one still has to go into the database. */
-export function planOuting(args, gigs, seed, { tz, now }) {
+export function planOuting(args, gigs, seed, { tz, now, weightKg = undefined }) {
   const { kind, minutes: long, date, time, effort, km, family, allow_duplicate: twice } = args;
   // First, and by its seed alone: a retry without a date would otherwise "just end" a minute later and be saved again.
   const before = gigs.find((g) => g.by === 'claude' && g.seed === seed);
@@ -192,7 +204,7 @@ export function planOuting(args, gigs, seed, { tz, now }) {
   const wrong = problem({ kind, minutes: long, start, effort, km }, now);
   if (wrong === 'future' && time && !date) throw new Mistake('Give the date as well, because at that time today it would not be over yet.');
   if (wrong) throw new Mistake(WRONG[wrong]);
-  const gig = makeOuting({ kind, minutes: long, start, seed, effort, km, family, by: 'claude' }, gigs);
+  const gig = makeOuting({ kind, weightKg, minutes: long, start, seed, effort, km, family, by: 'claude' }, gigs);
   const twin = !twice && gigs.find((g) => g.kind === kind && Date.parse(g.date) < end(gig) && end(g) > Date.parse(gig.date));
   return twin ? { status: 'possible_duplicate', gig: twin } : { status: 'saved', gig };
 }

@@ -17,6 +17,10 @@ const asClaude = <T>({ owner, reader }: Who, work: (tx: Tx) => Promise<T>) => sq
   return await work(tx);
 }) as Promise<T>;
 const allGigs = async (tx: Tx, { owner }: Who) => gigsFrom(await tx`select played_at, details from public.gigs where user_id = ${owner} order by played_at, id`);
+async function currentWeight(tx: Tx, { owner }: Who) {
+  const [row] = await tx`select details #> '{prefs,weightKg}' as kg from public.profiles where user_id = ${owner}`;
+  return row?.kg;
+}
 
 const instructions = `Dad Band is one person's private workout app. Dates and times, in and out, are in the person's own time zone, which every reply names.
 Use get_stats for totals, trends and comparisons instead of adding things up yourself, and get_workouts for the details. Null or missing means unknown, never zero.
@@ -42,25 +46,25 @@ function build(who: Who) {
 
   server.registerTool('get_workouts', {
     title: 'Look at workouts',
-    description: `Lists workouts, newest first: when, what type, planned and actual minutes, how the knee was, the areas worked, and every move set by set. Types: gym, home, girls (at home with the kids), walk, bike (gym bike). Covers the last 30 days unless you give dates. Returns at most ${MOST}. When there are more, older_ones_not_shown counts them and how_to_get_them says how. Older workouts kept only the best set of each move, which appears as best_set_only: never present that as all the sets.`,
+    description: `Lists workouts, newest first: when, what type, planned and actual minutes, estimated calorie ranges when available, how the knee was, the areas worked, and every move set by set. Types: gym, home, girls (at home with the kids), walk, bike (gym bike). Covers the last 30 days unless you give dates. Returns at most ${MOST}. When there are more, older_ones_not_shown counts them and how_to_get_them says how. Older workouts kept only the best set of each move, which appears as best_set_only: never present that as all the sets.`,
     inputSchema: z.strictObject({
       from: day.optional().describe('YYYY-MM-DD, included'),
       to: day.optional().describe('YYYY-MM-DD, included. Today if left out.'),
       skip: number(z.number().int().min(0)).optional().describe('How many of the newest to skip, for the next page'),
     }),
     annotations: reads,
-  }, answer('get_workouts', (args, when) => asClaude(who, async (tx) => getWorkouts(await allGigs(tx, who), args, when))));
+  }, answer('get_workouts', (args, when) => asClaude(who, async (tx) => getWorkouts(await allGigs(tx, who), args, { ...when, weightKg: await currentWeight(tx, who) }))));
 
   server.registerTool('get_stats', {
     title: 'Add up workouts',
-    description: 'Adds everything up for you: workouts and minutes by type and by week (weeks start on Monday, empty ones included), sets per body area, reps, knee days, and the first, best and latest result of each move in those dates. Best is the heaviest, then the most reps. Results are per side or per hand where the name says so. total_reps counts both sides, and counts a hold as one rep per bar of music. right_now is about today, whatever dates you give: days since the last workout, how hot the room is (it warms up with every minute and never cools) and the targets for next time. Covers the last 12 weeks unless you give dates.',
+    description: 'Adds everything up for you: workouts, minutes and estimated calorie ranges by type and by week (weeks start on Monday, empty ones included), sets per body area, reps, knee days, and the first, best and latest result of each move in those dates. Best is the heaviest, then the most reps. Results are per side or per hand where the name says so. total_reps counts both sides, and counts a hold as one rep per bar of music. right_now is about today, whatever dates you give: days since the last workout, how hot the room is (it warms up with every minute and never cools) and the targets for next time. Covers the last 12 weeks unless you give dates.',
     inputSchema: z.strictObject({
       from: day.optional().describe('YYYY-MM-DD, included'),
       to: day.optional().describe('YYYY-MM-DD, included. Today if left out.'),
     }),
     annotations: reads,
   }, answer('get_stats', (args, when) => asClaude(who, async (tx) => {
-    return getStats(await allGigs(tx, who), undefined, args, when);
+    return getStats(await allGigs(tx, who), undefined, args, { ...when, weightKg: await currentWeight(tx, who) });
   })));
 
   if (who.reader) return server; // a key that only reads is never even offered a way to add
@@ -84,7 +88,7 @@ function build(who: Who) {
     const seed = await seedFor(args.request_id);
     return asClaude(who, async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtextextended(${who.owner}, 0))`; // one at a time, so two at once can't both look new
-      const gigs = await allGigs(tx, who), plan = planOuting(args, gigs, seed, when);
+      const gigs = await allGigs(tx, who), plan = planOuting(args, gigs, seed, { ...when, weightKg: await currentWeight(tx, who) });
       if (plan.status !== 'saved') return outingReply(plan, gigs, who.tz);
       const { id, played_at, details } = toRow(plan.gig);
       const added = await tx`insert into public.gigs (user_id, id, played_at, details) values (${who.owner}, ${id}, ${played_at}, ${tx.json(details)}) on conflict (user_id, id) do nothing returning id`;
