@@ -23,10 +23,10 @@ Sound VoiceCaster, English, default sampling. Find the catalog voice whose descr
 Use timed transcript rows with start, end and exact text. Start at 0.35 s, allow 0.71 s between phrases and 0.65 s at the end. Keep WAV and matching DAT private. Listen, split at silence, retain 60 ms before and 100 ms after, fade edges 10 ms, match levels. Encode mono 24 kHz MP3 at 56 kbps with libmp3lame.
 
 ```sh
-dir=$(mktemp -d)
-node dev/pack-voice.mjs unpack "$dir"
-# Add <key>.mp3 files here. Use <key>Clean.mp3 for [spicy|mild] variants.
-node dev/pack-voice.mjs pack "$dir"
+node dev/pack-voice.mjs unpack
+# Add <key>.mp3 files to dev/clips. Use <key>Clean.mp3 for [spicy|mild] variants.
+node dev/pack-voice.mjs pack
+# Delete dev/clips when you're done. Git ignores it, and unpack won't write over it.
 ```
 
 Update keys in js/copy.js, keep js/coach.js and tests/coach.test.js aligned and commit voice/coach.bin.
