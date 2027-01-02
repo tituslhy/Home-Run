@@ -7,7 +7,7 @@ import { arrangement, Band, compose, renderWav } from './music.js';
 import { BIG, C, DAD, guitar, LITTLE, person } from './draw.js';
 import { exercise, fitted, VIEWS } from './figure.js';
 import { breath } from './poses.js';
-import { Coach } from './coach.js';
+import { Coach, instruction, loadVoice, moveName } from './coach.js';
 import { cover } from './cover.js';
 import * as copy from './copy.js';
 import { restoreBackup, dropDraft, load, save, saveDraft, takeDraft } from './store.js';
@@ -184,7 +184,7 @@ function renderHeat() {
   } else {
     const r = room(state.gigs);
     showRoom(r);
-    lines([copy.say(copy.mood(r))]);
+    lines([copy.say(copy.mood(r), mildNow())]);
   }
   if (still.matches) drawPoster(0);
 }
@@ -228,6 +228,7 @@ function sleeve(r) {
 }
 /** What changes with the date: the quote, when you last played, and a gentle word about it. */
 function renderToday() {
+  if (state.voice) void loadVoice();
   $('quote').textContent = copy.quote(new Date(), state.prefs.place === 'girls');
   const last = lastGig(state.gigs);
   $('last').hidden = !last;
@@ -566,7 +567,6 @@ const go = (id) => { for (const s of ['home', 'show', 'encore']) $(s).hidden = s
 $('play').onclick = async () => {
   stopDeck();
   const ready = wake();
-  coach.unlock();
   go('show');
   $('rescued').textContent = '';
   rescued = null;
@@ -586,7 +586,7 @@ $('play').onclick = async () => {
 /** Runs slightly ahead of the ear: writes the next bar just before it is needed. */
 function schedule() {
   if (!gig || gig.clock.paused || gig.over) return;
-  const sound = gig.roadie.check(ctx.currentTime, Date.now(), !!coach.now);
+  const sound = gig.roadie.check(ctx.currentTime);
   if (sound === 'restart') return restart();
   if (sound === 'give up') return pause(); // a tap may do what we can't, and at least the screen says so
   const { bpm } = gig.session.plan, len = 240 / bpm;
@@ -602,7 +602,11 @@ function schedule() {
 
 const mildNow = () => state.mild || plan.place === 'girls';
 const line = (list) => copy.say(any(list), mildNow());
-const NUMBERS = { 2: 'Two', 3: 'Three' };
+const spoken = (list) => copy.spoken(any(list), mildNow());
+function callOut(list) {
+  const { key, text } = spoken(list);
+  coach.say([key], { text });
+}
 
 function onBar(b) { // a new bar has just become audible
   const s = b.step, m = byId[s.id], kids = plan.place === 'girls', wasType = gig.now?.type;
@@ -638,26 +642,30 @@ function onBar(b) { // a new bar has just become audible
     if (resting) showDid();
   }
   if (b.type === 'ready' && fresh) {
-    const it = plan2()[s.item];
-    if (gig.last && wasType === 'set') coach.say(line(copy.SET_DONE));
-    coach.say(`${s.item < 0 ? 'Warm up' : 'Next'}: ${label(m)}. ${it ? `${m.hold ? '' : `${it.reps} reps${m.sides ? ' each side' : ''}${it.kg ? `, ${it.kg} kilos${m.pair ? ' in each hand' : ''}` : ''}. `}` : ''}${cue}`, { wait: true });
+    const clips = [s.item < 0 ? 'warm' : 'next', ...instruction(m, kids, plan2()[s.item])];
+    if (gig.last && wasType === 'set') clips.unshift(spoken(copy.SET_DONE).key);
+    coach.say(clips, { wait: true });
   }
   if (b.type === 'rest' && fresh) {
-    const l = line(kids ? copy.KIDS_REST : copy.REST);
-    $('cue').textContent = l;
-    coach.say(`${line(copy.SET_DONE)} ${l}`);
+    const { key, text } = spoken(kids ? copy.KIDS_REST : copy.REST);
+    $('cue').textContent = text;
+    // The house joke already opens with its own congratulations.
+    coach.say(key?.startsWith('house') ? [key] : [spoken(copy.SET_DONE).key, key].filter(Boolean));
   }
-  if (b.type === 'count') coach.say(kids ? 'Ready? Steady?' : 'Here we go.');
-  if (b.type === 'warm' && fresh && s.id !== gig.session.plan.warm.ids[0]) coach.say(`${label(m)}. ${cue}`, { wait: true });
+  if (b.type === 'count') coach.say([kids ? 'kidsGo' : 'go']);
+  if (b.type === 'warm' && fresh && s.id !== gig.session.plan.warm.ids[0]) coach.say(instruction(m, kids), { wait: true });
   if (b.type === 'set') {
     gig.last = s.id;
     const left = s.bars - b.bar, half = Math.floor(s.reps / 2);
-    if (b.turning) { if (b.bar === s.reps) coach.say(copy.SWITCH, { wait: true }); } else if (left === 1) coach.say(line(copy.LAST));
-    else if (NUMBERS[left] && !m.hold) coach.say(`${NUMBERS[left]} more.`);
-    else if (!m.sides && b.bar === half && s.reps >= 8) coach.say(line(copy.HALFWAY));
+    if (b.turning) {
+      if (b.bar === s.reps) coach.say(['switch'], { wait: true, text: copy.SWITCH });
+    } else if (left === 1) callOut(copy.LAST);
+    else if (left === 2 && !m.hold) coach.say(['two'], { text: 'Two more.' });
+    else if (left === 3 && !m.hold) coach.say(['three'], { text: 'Three more.' });
+    else if (!m.sides && b.bar === half && s.reps >= 8) callOut(copy.HALFWAY);
   }
   if (gig.session.reps && ['set', 'rest', 'ready', 'cool'].includes(b.type)) saveDraft({ record: recordNow(), feels: gig.feels });
-  if (b.type === 'cool' && fresh) coach.say(copy.COOL);
+  if (b.type === 'cool' && fresh) coach.say(['cool'], { wait: true });
   if (b.type === 'done') finish();
 }
 const plan2 = () => gig.session.plan.items;
@@ -685,7 +693,7 @@ $('ow').onclick = () => {
   if (!s) return;
   gig.last = null;
   gig.shout = { text: 'Noted. Legs are off the menu.', until: ctx.currentTime + 4 };
-  coach.say(`No problem. Legs are done for today. ${byId[s.id].name} instead.`, { urgent: true });
+  coach.say(['spare', moveName(byId[s.id], plan.place === 'girls'), 'instead'], { urgent: true });
 };
 $('feel').onclick = (e) => {
   const f = e.target.dataset.feel;
@@ -759,7 +767,6 @@ function pause() {
   if (!gig || gig.clock.paused || gig.over) return;
   putDown();
   gig.clock.pause();
-  coach.hush();
   ctx.suspend();
   $('paused').hidden = false;
   $('resume').focus();
@@ -767,7 +774,6 @@ function pause() {
 /** The same as pausing and going back on stage by hand, without the hands. */
 function restart() {
   const mine = gig;
-  if (coach.talking()) coach.loseVoice();
   ctx.suspend().catch(() => {});
   setTimeout(() => { if (gig === mine && !gig.clock.paused) ctx.resume().catch(() => {}); }, 150);
 }
@@ -781,6 +787,7 @@ async function resume() {
 $('pause').onclick = $('quit').onclick = pause;
 $('resume').onclick = resume;
 $('leave').onclick = async () => {
+  coach.hush();
   await ctx.resume();
   if (!gig) return;
   gig.clock.resume();

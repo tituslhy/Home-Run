@@ -13,17 +13,33 @@ export const JOINED = {
   drums: 'Drums are in!', bass: 'Bass is in. Filthy.', keys: 'Keys are in!', guitar: 'Guitar is in!',
   horns: 'Horns! We have horns!', choir: 'There is a choir now!', lead: 'Lead synth. Absolute cinema.',
 };
-export const HALFWAY = ['Halfway. Looking [bloody|very] good.', 'Halfway there.', 'Half done. Strong work.'];
+// Clip IDs travel with their captions so one random choice drives both.
+// Lines with a language switch have a separate clean recording.
+export function spoken([key, words], forceMild = false) {
+  const clean = (mild || forceMild) && words.includes('[');
+  return { key: clean ? key + 'Clean' : key, text: say(words, forceMild) };
+}
+export const HALFWAY = [['looking', 'Halfway. Looking [bloody|very] good.'], ['half', 'Halfway there.'], ['half2', 'Half done. Strong work.']];
 export const SWITCH = 'Switch sides. Take your time.';
-export const LAST = ['Last one!', 'Last one. Make it [fucking count|count]!', 'Final rep. Sell the ending.'];
-export const SET_DONE = ['Nice.', '[Hell yes|Oh yes].', 'Clean.', 'That was a real one.', '[Holy shit|Holy moly], look at you.', 'Tidy work.'];
-export const REST = [
-  'Shake it out. Sip some water.', 'Long breath out. Longer than that.', 'Nobody on Slack has done this today.',
-  'That meeting could have been an email. This could not.', 'You are the core maintainer of you.', 'Your future knees just sent a thank-you card.',
-  '{little} thinks you can lift a house. Close enough.', '{big} is going to brag about this at school.',
-  'Resting is part of the song. Ask any drummer.', 'This is your brain logging off. [Bloody|Really] lovely.',
+export const LAST = [['last', 'Last one!'], ['makeIt', 'Last one. Make it [fucking count|count]!'], ['final', 'Final rep. Sell the ending.']];
+export const SET_DONE = [
+  ['nice', 'Nice.'], ['yes', '[Hell yes|Oh yes].'], ['clean', 'Clean.'],
+  ['real', 'That was a real one.'], ['wow', '[Holy shit|Holy moly], look at you.'], ['tidy', 'Tidy work.'],
 ];
-export const KIDS_REST = ['Quick! Everybody wiggle!', 'High fives all round!', 'Who can roar the loudest?', 'Water break! Slurp like an elephant!', '{little} picks the next silly face!', '{big}, how many was that?'];
+export const REST = [
+  ['rest', 'Shake it out. Sip some water.'], ['breath', 'Long breath out. Longer than that.'],
+  ['slack', 'Nobody on Slack has done this today.'], ['mail', 'That meeting could have been an email. Not your workout.'],
+  [null, 'That meeting could have been an email. This could not.'],
+  [null, '{little} thinks you can lift a house. Close enough.'],
+  ['maintainer', 'You are the core maintainer of you.'], ['knees', 'Your future knees just sent a thank-you card.'],
+  ['house', '[Damn, you|You] just nailed it! {little} thinks you can lift a house. Sounds about right.'],
+  ['school', '{big} is going to brag about this at school.'], ['rest2', 'Resting is part of the song. Ask any drummer.'],
+  ['logoff', 'This is your brain logging off. [Bloody|Really] lovely.'],
+];
+export const KIDS_REST = [
+  ['wiggle', 'Quick! Everybody wiggle!'], ['five', 'High fives all round!'], ['roar', 'Who can roar the loudest?'],
+  ['water', 'Water break! Slurp like an elephant!'], ['silly', '{little} picks the next silly face!'], ['count', '{big}, how many was that?'],
+];
 export const COOL = 'Sit on a chair, or lie with your legs long. Breathe with the circle.';
 export const END = ['Thank you, goodnight!', 'You legend. [Go home.|Go home.]', 'That is a wrap!'];
 

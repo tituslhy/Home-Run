@@ -268,12 +268,6 @@ test('the roadie leaves playing sound alone, restarts dead sound, and gives up i
   assert.equal(r.check(5.03, 21100), 'restart');
 });
 
-test('the roadie waits for the coach to finish before giving up', () => {
-  const r = new Roadie();
-  r.check(1, 0);
-  for (let ms = 30; ms < 12000; ms += 30) assert.notEqual(r.check(1, ms, true), 'give up');
-});
-
 /** Plays on until the given kind of step. */
 const until = (s, type) => { for (let i = 0; i < 3000; i++) { const b = s.tick(); s.ready(); if (b.type === type) return b; } throw new Error(`never got to ${type}`); };
 const gymGig = (item, bpm = 96) => new Session({ ...makePlan({ minutes: 8, place: 'gym', knee: 0, seed: 3 }), bpm, items: [item, { id: 'pulldown', sets: 2, reps: 8, kg: 25 }] });
