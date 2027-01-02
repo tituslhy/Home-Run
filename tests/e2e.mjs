@@ -6,12 +6,31 @@ import assert from 'node:assert/strict';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const url = process.env.URL || 'http://localhost:8080/';
 const shots = process.argv[2];
-const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
 
 async function phone(name, fn, on = browser) {
   const cx = await on.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined });
   await cx.addInitScript(() => localStorage.getItem('dadband.account.v1') || localStorage.setItem('dadband.account.v1', JSON.stringify({ owner: 'e2e', email: 'e2e@example.test' }))); // past the login page, never syncing
-  await cx.addInitScript(() => { const A = window.AudioContext; window.AudioContext = class extends A { constructor(o) { super(o); window.sound = this; } }; });
+  await cx.addInitScript(() => {
+    const A = window.AudioContext, decoded = new WeakSet();
+    window.said = [];
+    window.AudioContext = class extends A {
+      constructor(o) { super(o); window.sound = this; }
+      async decodeAudioData(bytes) {
+        const clip = await super.decodeAudioData(bytes);
+        decoded.add(clip);
+        return clip;
+      }
+      createBufferSource() {
+        const node = super.createBufferSource();
+        node.addEventListener('ended', () => {
+          if (decoded.has(node.buffer) && node.context === window.sound) window.said.push(node.context.currentTime);
+        });
+        return node;
+      }
+    };
+    Object.defineProperty(window, 'speechSynthesis', { get() { throw new Error('A second speech engine can interrupt music'); } });
+  });
   const page = await cx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -87,6 +106,9 @@ const jobs = {
     assert.match(await page.locator('#records li').first().innerText(), /\d (reps|sec)/);
     assert.ok(await page.evaluate(() => document.fonts.load('20px Bowlby').then((f) => f.length)));
     await snap('full-offline');
+    await shut(page, 'shelf');
+    await page.click('#play');
+    await until(page, () => window.said.length >= 2); // cached voice plays without the network
   }),
   // a walk after dinner and a ride on a packed evening, written down afterwards
   outing: () => phone('outing', async (page, snap) => {
@@ -219,7 +241,6 @@ const jobs = {
     assert.match(await text(page, 'settingsnote'), /doesn.t look like/);
     assert.equal(await page.locator('#records b b').count(), 0);
   }),
-  // turning over: the voice cuts the sound there too, and the count has to carry on to side two
   nudge: () => phone('nudge', async (page, snap) => {
     assert.ok(await page.locator('#last').isHidden()); // nothing to say before the first gig
     await page.clock.install({ time: new Date(2026, 11, 31, 17) });
@@ -238,7 +259,7 @@ const jobs = {
     assert.ok(await page.locator('#last').isHidden() && await page.locator('#quote').isHidden());
   }),
   push: async () => { // the small headless browser refuses notifications, so this one uses the full Chromium
-    const full = await chromium.launch({ channel: 'chromium' });
+    const full = await chromium.launch({ channel: 'chromium', args: ['--mute-audio'] });
     try {
       await phone('push', async (page, snap, cx) => {
         await cx.grantPermissions(['notifications']);
@@ -288,7 +309,7 @@ const jobs = {
     } finally { await full.close(); }
   },
   sides: () => phone('sides', async (page, snap) => {
-    await page.addInitScript(() => { Math.random = () => 0.1; speechSynthesis.speak = (u) => { if (/switch/i.test(u.text)) window.sound.suspend(); setTimeout(() => u.onend?.(), 1200); }; }); // opens with the side leg lift
+    await page.addInitScript(() => { Math.random = () => 0.1; }); // opens with the side leg lift
     await page.reload();
     await page.click('#play');
     await page.waitForTimeout(800);
@@ -298,8 +319,10 @@ const jobs = {
     }
     await until(page, () => /^8\s*of 8, side one/.test(document.getElementById('count').innerText));
     await until(page, () => /^[1-5]\s*Turn over/.test(document.getElementById('count').innerText)); // counting down, so it never looks stuck
+    const before = await page.evaluate(() => window.said.length);
     await snap('turn');
     await until(page, () => /^2\s*of 8, side two/.test(document.getElementById('count').innerText));
+    assert.ok(await page.evaluate((n) => window.said.length > n, before));
   }),
   corrections: () => phone('corrections', async (page) => {
     const row = { id: 'hinge', kg: 8, reps: 16 };
@@ -482,10 +505,11 @@ const jobs = {
   // iPhones sometimes cut the sound without telling anyone, and the whole show runs on the sound
   silence: () => phone('silence', async (page) => {
     await page.click('#play');
-    await page.waitForTimeout(1500);
+    await until(page, () => window.said.length === 1); // just heard “Warm up!”
     await page.evaluate(() => window.sound.suspend());
     const cut = await page.evaluate(() => window.sound.currentTime);
     await page.waitForFunction((was) => window.sound.currentTime > was + 1, cut, { timeout: 6000 });
+    await until(page, () => window.said.length >= 3); // move and form cue still finish
     assert.ok(await page.locator('#paused').isHidden());
     await page.evaluate(() => { window.sound.resume = () => Promise.reject(new Error('busy')); window.sound.suspend(); });
     await page.waitForSelector('#paused:not([hidden])', { timeout: 25000 }); // it won't come back, so say so
@@ -496,10 +520,9 @@ const jobs = {
     await page.waitForTimeout(3000);
     assert.equal(await page.evaluate(() => window.sound.state), 'suspended'); // a pause you asked for stays a pause
   }),
-  // what many iPhones do: the moment the coach speaks, the music dies. Halfway is his first line in a set.
   // The shuffle is pinned to open with a two-legged move, because one-sided moves have no halfway line.
   halfway: () => phone('halfway', async (page, snap) => {
-    await page.addInitScript(() => { Math.random = () => 0.4; window.said = []; speechSynthesis.speak = (u) => { if (!u.text.trim()) return; window.said.push(u.text); window.sound.suspend(); setTimeout(() => u.onend?.(), 1200); }; });
+    await page.addInitScript(() => { Math.random = () => 0.4; });
     await page.reload();
     await page.click('#play');
     await page.waitForTimeout(800);
@@ -507,10 +530,12 @@ const jobs = {
       await until(page, (t) => document.getElementById('next').textContent === t && !document.getElementById('next').disabled, now);
       if (tap) await page.click('#next');
     }
-    await until(page, () => /^5\s*half/i.test(document.getElementById('count').innerText)); // rep five, in writing
+    await until(page, () => /^5\s*of 8/.test(document.getElementById('count').innerText));
+    const before = await page.evaluate(() => window.said.length);
+    assert.ok(before >= 3);
     await snap('five');
     await until(page, () => /^8/.test(document.getElementById('count').innerText));
-    assert.equal(await page.evaluate(() => window.said.length), 1);
+    assert.ok(await page.evaluate((n) => window.said.length >= n + 2, before));
     assert.ok(await page.locator('#paused').isHidden());
   }),
 };

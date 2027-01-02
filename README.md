@@ -19,7 +19,7 @@ npm start        # then open http://localhost:8080
 There is nothing to build and nothing to install. It's plain JavaScript.
 
 **On your phone** it needs a real `https://` address, because phones only install web apps from one.
-Any static host will do: upload `index.html`, `sw.js`, `manifest.webmanifest` and the `css`, `js`, `fonts`, `icons` and `vendor` folders. Never upload a `.env` file. Then open the address and
+On a static host, upload `index.html`, `sw.js`, `manifest.webmanifest` and the `css`, `js`, `fonts`, `icons`, `vendor` and `voice` folders. Never upload a `.env` file. Then open the address and
 
 - iPhone: Safari, Share, **Add to Home Screen**
 - Android: Chrome, menu, **Install app**
@@ -37,7 +37,7 @@ After the first visit it works with no signal, which is handy in a basement gym.
   weights, a bike and one machine for pulldowns, shoulders, hamstrings and quads.
 - **A good length for today.** About 30 minutes a week is a full one: four 8s, two 15s or any mix.
 - **The knee gets a vote.** Grumbly drops the squats. Angry leaves arms, core and easy hips. During a gig, *Knee says no* swaps the leg work out and keeps it out.
-- **No looking at the phone.** A coach calls the moves and the last reps, and the rep number is readable from the floor.
+- **No looking at the phone.** The coach calls the moves, weights and last reps. The band plays more quietly while he speaks. Both pause together. The recordings say “Big One” and “Little One” so your own names can stay on your phone.
 - **Three sets a move at most.** A fourth joins after six gigs. Breaks are 45 to 60 seconds, or 24 when you only have 8 minutes.
 - **A warm-up with some dignity.** Leg swings, hip hinges, twists and side reaches, or an easy bike at the gym. No marching, unless you are an elephant: with the girls it's elephants, clock legs and washing machines.
 - **Every record remembers.** Open one to see each exercise, set by set, and tap Edit if a number is wrong.
@@ -87,7 +87,8 @@ giving way means go and see someone.
 | `js/calories.js` | MET ranges, actual time and calorie estimates for the app and connector |
 | `js/outings.js` | The rules for walks and gym-bike rides |
 | `js/session.js` | Runs the workout one bar at a time, so reps always land on the beat |
-| `js/music.js` | The band. Every sound is synthesised, no audio files |
+| `js/music.js` | Synthesises the band and mixes the coach into the live workout |
+| `js/coach.js`, `voice/coach.bin` | Plays prerecorded phrases offline on the band's audio clock. Use `dev/pack-voice.mjs` to unpack and replace individual MP3s |
 | `js/draw.js` | Dad, the girls and the gym equipment |
 | `js/copy.js` | All the jokes. `[spicy\|mild]` picks by the swearing setting |
 | `js/nudges.js` | Switches phone nudges on and off. The sender is `supabase/functions/nudge`, woken by an hourly job in the database |

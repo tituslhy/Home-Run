@@ -1,72 +1,148 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Coach } from '../js/coach.js';
+import { readFileSync } from 'node:fs';
+import { Coach, instruction, readPack } from '../js/coach.js';
+import { MOVES, byId } from '../js/moves.js';
+import * as copy from '../js/copy.js';
 
-globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
-/** A pretend voice that says one thing at a time, and can be cut off. */
-function room() {
-  const said = [], cut = [], ducks = [], queue = [];
-  const synth = {
-    get speaking() { return queue.length > 0; }, get pending() { return queue.length > 1; },
-    speak(u) { queue.push(u); if (queue.length === 1) u.onstart?.(); },
-    cancel() { for (const u of queue.splice(0)) { cut.push(u.text); u.onerror?.(); } },
-  };
-  const finish = () => { const u = queue.shift(); said.push(u.text); u.onend?.(); queue[0]?.onstart?.(); };
-  const c = new Coach({ duck: (on) => ducks.push(on) });
-  c.synth = synth;
-  return { c, said, cut, ducks, finish, queue };
+const pack = readPack(Uint8Array.from(readFileSync(new URL('../voice/coach.bin', import.meta.url))).buffer);
+function check(keys) {
+  for (const key of keys) assert.ok(pack.keys.includes(key), 'Missing recording for ' + key);
 }
 
-test('starting early never cuts the coach off mid-sentence', () => {
-  const r = room();
-  r.c.say('Roll those big bear shoulders awake.', { wait: true });
-  r.c.say('Ready? Steady?');
-  assert.deepEqual(r.cut, []);
-  r.finish();
-  assert.deepEqual(r.said, ['Roll those big bear shoulders awake.']);
-  assert.equal(r.queue.length, 0); // small talk that came too late is dropped, not stacked up
-});
-test('things you need to hear wait their turn, and the newest one wins', () => {
-  const r = room();
-  r.c.say('Nice.');
-  r.c.say('Next: Plank.', { wait: true });
-  r.c.say('Switch sides.', { wait: true });
-  r.finish(); r.finish();
-  assert.deepEqual(r.said, ['Nice.', 'Switch sides.']);
-  assert.deepEqual(r.cut, []);
-});
-test('only a change of plan interrupts', () => {
-  const r = room();
-  r.c.say('Next: Mini squat.', { wait: true });
-  r.c.say('No problem. Wall angels instead.', { urgent: true });
-  assert.deepEqual(r.cut, ['Next: Mini squat.']);
-  r.finish();
-  assert.equal(r.ducks.at(-1), false);
-});
-test('the music comes back even if the browser forgets to say the voice has finished', async () => {
-  const r = room();
-  r.c.longest = 20;
-  r.c.say('Hello.');
-  assert.equal(r.ducks.at(-1), true);
-  await new Promise((ok) => setTimeout(ok, 60));
-  assert.equal(r.ducks.at(-1), false);
-});
-test('two sentences in a row do not make the music bounce', () => {
-  const r = room();
-  r.c.say('Nice.'); r.c.say('Next: Plank.', { wait: true });
-  r.finish(); r.finish();
-  assert.deepEqual(r.ducks, [true, false]);
+test('every move, cue, target and kids version has a recording offline', () => {
+  check(['warm', 'next', 'go', 'kidsGo', 'three', 'two', 'switch', 'spare', 'instead', 'cool']);
+  for (const m of MOVES.filter((m) => m.at.length)) {
+    for (const kids of [false, true]) {
+      if (!m.reps) check(instruction(m, kids));
+      else for (let reps = Math.ceil(m.reps[0] / 2); reps <= m.reps[1]; reps++) {
+        check(instruction(m, kids, { reps, kg: m.kg }));
+      }
+    }
+  }
+  for (let i = 1; i <= 1000; i++) check(instruction(byId.hinge, false, { reps: 10, kg: i / 2 }));
+  for (const key of pack.keys) {
+    const bytes = pack.clip(key);
+    assert.equal(String.fromCharCode(...new Uint8Array(bytes, 0, 3)), 'ID3', key);
+    assert.ok(bytes.byteLength > 500, key);
+  }
+  assert.match(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), /voice\/coach\.bin/);
 });
 
-test('a coach who cuts off the music goes quiet and writes his lines down', () => {
-  const r = room(), shown = [];
-  r.c.show = (t) => shown.push(t);
-  assert.equal(r.c.talking(), false);
-  r.c.say('Halfway there.');
-  assert.equal(r.c.talking(), true);
-  r.c.loseVoice();
-  r.c.say('Two more.');
-  assert.deepEqual(shown, ['Halfway there.', 'Two more.']);
-  assert.equal(r.queue.length, 0);
+test('the spoken target distinguishes a pair, each side, fractional loads, holds and warm-ups', () => {
+  const say = (id, reps, kg) => instruction(byId[id], false, { reps, kg });
+  assert.deepEqual(say('hinge', 10, 8), ['name.hinge', 'reps10', 'pair8', 'cue.hinge']);
+  assert.deepEqual(say('dbrow', 8, 12.5), ['name.dbrow', 'side8', 'kg12.5', 'cue.dbrow']);
+  assert.deepEqual(say('curl', 12, 23.75), ['name.curl', 'reps12', 'n20', 'n3', 'point', 'n7', 'n5', 'kilos', 'hand', 'cue.curl']);
+  assert.deepEqual(say('closepush', 2, 0), ['name.closepush', 'n2', 'reps', 'cue.closepush']);
+  assert.deepEqual(say('carry', 10, 12), ['name.carry', 'pair12', 'cue.carry']);
+  assert.deepEqual(say('press', 8, 15.1 + 2.5), ['name.press', 'reps8', 'n17', 'point', 'n6', 'kilos', 'cue.press']);
+  assert.deepEqual(instruction(byId.rolls, true), ['kids.rolls', 'fun.rolls']);
+});
+
+test('small ears and girls both choose clean recordings and clean captions', () => {
+  const lists = [copy.REST, copy.KIDS_REST, copy.SET_DONE, copy.LAST, copy.HALFWAY];
+  for (const mild of [true, false]) {
+    copy.configure({ mild });
+    for (const kids of [true, false]) for (const entry of lists.flat()) {
+      const { key, text } = copy.spoken(entry, kids);
+      check([key]);
+      if (mild || kids) {
+        assert.doesNotMatch(text, /damn|bloody|hell|shit|fuck/i);
+        if (entry[1].includes('[')) assert.equal(key, entry[0] + 'Clean');
+      } else assert.equal(key, entry[0]);
+    }
+  }
+  const rest = copy.REST.map((e) => copy.spoken(e).text);
+  assert.ok(rest.includes('That meeting could have been an email. Not your workout.'));
+  assert.ok(rest.includes('Damn, you just nailed it! Little One thinks you can lift a house. Sounds about right.'));
+});
+
+function room() {
+  const ducks = [], starts = [], stopped = [], shown = [], voice = {};
+  const ctx = {
+    currentTime: 10,
+    async decodeAudioData(key) { return { key, duration: 1.5 }; },
+    createBufferSource() {
+      return {
+        connect(out) { this.out = out; },
+        start(at) { starts.push({ node: this, key: this.buffer.key, at }); },
+        stop() { stopped.push(this.buffer.key); },
+      };
+    },
+  };
+  const c = new Coach({ ctx, voice, duck: (on) => ducks.push(on) }, async () => ({ clip: (key) => key }));
+  c.show = (t) => shown.push(t);
+  return { c, ctx, voice, starts, stopped, shown, ducks, finish: () => starts.at(-1).node.onended() };
+}
+
+test('all parts of a sentence are scheduled up front on the band clock with one dip', async () => {
+  const r = room();
+  await r.c.say(['warm', 'name.bike', 'cue.bike']);
+  assert.deepEqual(r.starts.map((s) => s.at), [10.05, 11.55, 13.05]);
+  assert.ok(r.starts.every((s) => s.node.out === r.voice));
+  await r.c.say(['go']);
+  await r.c.say(['next'], { wait: true });
+  await r.c.say(['switch'], { wait: true });
+  await r.finish();
+  assert.deepEqual(r.ducks, [true]);
+  assert.deepEqual(r.starts.map((s) => s.key), ['warm', 'name.bike', 'cue.bike', 'switch']);
+  await r.finish();
+  assert.deepEqual(r.ducks, [true, false]);
+  assert.deepEqual(r.stopped, []);
+});
+
+test('an urgent swap cancels scheduled clips and ignores late end events', async () => {
+  const r = room();
+  await r.c.say(['next', 'name.hinge']);
+  const late = r.starts.at(-1).node.onended;
+  await r.c.say(['switch'], { wait: true });
+  await r.c.say(['spare'], { urgent: true });
+  late();
+  assert.deepEqual(r.stopped, ['next', 'name.hinge']);
+  assert.equal(r.ducks.at(-1), true);
+  r.finish();
   assert.equal(r.ducks.at(-1), false);
+  assert.equal(r.starts.length, 3);
+});
+
+test('silence is respected, even when leaving during a decode', async () => {
+  const r = room();
+  r.c.on = false;
+  await r.c.say(['warm']);
+  r.c.on = true;
+  let resolve;
+  r.ctx.decodeAudioData = () => new Promise((ok) => { resolve = ok; });
+  const pending = r.c.say(['warm']);
+  await Promise.resolve();
+  r.c.hush();
+  resolve({ duration: 2 });
+  await pending;
+  assert.deepEqual(r.starts, []);
+  assert.ok(!r.ducks.includes(true));
+});
+
+test('stale countdowns are dropped and an unavailable clip never silences later cues', async () => {
+  const r = room();
+  const request = r.c.say(['three']);
+  r.ctx.currentTime += 2;
+  await request;
+  assert.deepEqual(r.starts, []);
+  const decode = r.ctx.decodeAudioData;
+  r.ctx.decodeAudioData = async () => { throw new Error('invalid clip'); };
+  await r.c.say(['two'], { text: 'Two more.' });
+  assert.deepEqual(r.shown, ['Two more.']);
+  r.ctx.decodeAudioData = decode;
+  await r.c.say(['last']);
+  assert.deepEqual(r.starts.map((s) => s.key), ['last']);
+  r.finish();
+  assert.equal(r.ducks.at(-1), false);
+});
+
+test('a slower first download can still introduce the warm-up', async () => {
+  const r = room();
+  const request = r.c.say(['warm', 'name.bike'], { wait: true });
+  r.ctx.currentTime += 2;
+  await request;
+  assert.deepEqual(r.starts.map((s) => s.key), ['warm', 'name.bike']);
 });

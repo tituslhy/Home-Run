@@ -208,11 +208,11 @@ export class Clock {
  */
 export class Roadie {
   constructor() { this.heard = -1; this.since = 0; this.tries = 0; }
-  check(time, now = Date.now(), talking = false) {
+  check(time, now = Date.now()) {
     if (time !== this.heard) { this.heard = time; this.since = now; this.tries = 0; return ''; }
     if (now - this.since < 1000) return '';
     this.since = now;
-    if (this.tries >= 4 && !talking) return 'give up'; // the phone may hold the sound back until the coach is done
+    if (this.tries >= 4) return 'give up';
     this.tries++;
     return 'restart';
   }

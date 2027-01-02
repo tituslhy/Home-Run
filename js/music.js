@@ -42,6 +42,9 @@ export class Band {
     this.fx = ctx.createGain();
     this.music.connect(this.door).connect(c);
     this.fx.connect(c);
+    this.voice = ctx.createGain();
+    this.voice.gain.value = 1.4;
+    this.voice.connect(c); // keep the coach clear even when the music is muffled
     const soft = ctx.createWaveShaper(); // rounds off peaks, so loud never means crackly
     soft.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 2) * 0.93);
     c.connect(this.master).connect(soft).connect(out);
@@ -252,7 +255,7 @@ export class Band {
     }
   }
   /** Make room for the voice: a gentle dip, and a slow way back. */
-  duck(on) { this.music.gain.setTargetAtTime(on ? 0.65 : 1, this.ctx.currentTime, on ? 0.15 : 0.5); }
+  duck(on) { this.music.gain.setTargetAtTime(on ? 0.28 : 1, this.ctx.currentTime, on ? 0.045 : 0.28); }
 }
 
 /** The finished single: the band walks on one by one, then everybody goes for it. */
