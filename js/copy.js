@@ -29,6 +29,8 @@ export const SET_DONE = [
 export const REST = [
   ['rest', 'Shake it out. Sip some water.'], ['breath', 'Long breath out. Longer than that.'],
   ['slack', 'Nobody on Slack has done this today.'], ['mail', 'That meeting could have been an email. Not your workout.'],
+  [null, 'That meeting could have been an email. This could not.'],
+  [null, '{little} thinks you can lift a house. Close enough.'],
   ['maintainer', 'You are the core maintainer of you.'], ['knees', 'Your future knees just sent a thank-you card.'],
   ['house', '[Damn, you|You] just nailed it! {little} thinks you can lift a house. Sounds about right.'],
   ['school', '{big} is going to brag about this at school.'], ['rest2', 'Resting is part of the song. Ask any drummer.'],

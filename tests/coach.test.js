@@ -46,7 +46,7 @@ test('small ears and girls both choose clean recordings and clean captions', () 
     copy.configure({ mild });
     for (const kids of [true, false]) for (const entry of lists.flat()) {
       const { key, text } = copy.spoken(entry, kids);
-      check([key]);
+      if (key) check([key]);
       if (mild || kids) {
         assert.doesNotMatch(text, /damn|bloody|hell|shit|fuck/i);
         if (entry[1].includes('[')) assert.equal(key, entry[0] + 'Clean');
@@ -54,6 +54,8 @@ test('small ears and girls both choose clean recordings and clean captions', () 
     }
   }
   const rest = copy.REST.map((e) => copy.spoken(e).text);
+  assert.ok(rest.includes('That meeting could have been an email. This could not.'));
+  assert.ok(rest.includes('Little One thinks you can lift a house. Close enough.'));
   assert.ok(rest.includes('That meeting could have been an email. Not your workout.'));
   assert.ok(rest.includes('Damn, you just nailed it! Little One thinks you can lift a house. Sounds about right.'));
 });

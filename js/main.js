@@ -650,7 +650,7 @@ function onBar(b) { // a new bar has just become audible
     const { key, text } = spoken(kids ? copy.KIDS_REST : copy.REST);
     $('cue').textContent = text;
     // The house joke already opens with its own congratulations.
-    coach.say(key.startsWith('house') ? [key] : [spoken(copy.SET_DONE).key, key]);
+    coach.say(key?.startsWith('house') ? [key] : [spoken(copy.SET_DONE).key, key].filter(Boolean));
   }
   if (b.type === 'count') coach.say([kids ? 'kidsGo' : 'go']);
   if (b.type === 'warm' && fresh && s.id !== gig.session.plan.warm.ids[0]) coach.say(instruction(m, kids), { wait: true });
