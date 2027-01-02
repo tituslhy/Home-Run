@@ -1,12 +1,23 @@
 # Dad Band coach handoff
 
-The coach PR comes from branch `claude/clean-home-screen`, which holds all of `codex/coach-voice` plus the home screen fix. Push further work there, or it won't be in the PR. The first coach commit is `e46ad34`. Not merged or deployed yet.
+Work on branch `codex/coach-voice`. Its PR into main is open, so whatever you push here joins it. Claude added commits after `b0a61aa`, so pull before you start. The branch starts from merged calorie PR #16, and the first coach commit is `e46ad34`. Not merged or deployed yet.
 
 ## Done
 
 294 offline MP3 clips share the band's Web Audio clock. Music dips for speech and both pause together. No browser speech engine or speech retries. Both new jokes have recordings. The 280 unit tests and 14 muted Chromium scenarios passed before restoring the two original captions below. All clips decoded. The iPhone preview covered one exercise only.
 
-The home screen's 52 degree line no longer swears with the girls. Version 0.1.17 and 281 unit tests pass. The browser tests have not been run since the two captions came back, and the new `ears` scenario has never been run.
+Added by Claude on January 2:
+
+- The home screen's 52 degree line no longer swears with the girls. It was the only `[spicy|mild]` line that skipped `mildNow()`. There is a new unit test, and a new `ears` scenario in `tests/e2e.mjs`.
+- `dev/pack-voice.mjs` always uses `dev/clips`, which git ignores, instead of a folder you type. SonarCloud had flagged that.
+- Version 0.1.17. All 281 unit tests pass. The browser tests have not been run since the two captions came back, and `ears` has never been run.
+
+## Left to do
+
+- [ ] Record `mailOriginal` and `houseOriginal` (step 1)
+- [ ] Run the browser tests (step 3)
+- [ ] Titus listens through the clips a girls' workout can play. The PR lists all 112 (step 2)
+- [ ] Titus tries it on his iPhone, installed to the Home Screen (step 3)
 
 ## Next, in order
 
