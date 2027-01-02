@@ -59,7 +59,11 @@ const jobs = {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     assert.equal(await page.locator('#list li').count(), 4);
     await shut(page, 'setlist');
+    await open(page, 'settings');
+    await page.fill('#weight', '63.5');
+    await shut(page, 'settings');
     await play(page, snap);
+    assert.match(await text(page, 'creditskcal'), /about \d+ to \d+ kcal/);
     await snap('encore');
     const song = await text(page, 'song');
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('#keep')]);
@@ -70,6 +74,7 @@ const jobs = {
     assert.equal(await page.locator('#records [data-play]').count(), 1);
     assert.equal(await text(page, 'venue'), 'Garage');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('dadband.v1')));
+    assert.equal(saved.gigs[0].weightKg, 63.5);
     assert.ok(saved.gigs[0].reps > 0 && saved.gigs[0].layers.length === 5 && saved.gigs[0].minutes === 8 && Object.keys(saved.gigs[0].best).length, JSON.stringify(saved.gigs));
     assert.ok(Object.values(saved.progress).some((p) => p.reps >= 10)); // "easy" made next time harder
     await page.evaluate(() => navigator.serviceWorker.ready);
@@ -132,6 +137,13 @@ const jobs = {
     assert.match(shelf, /On Tour: .*45 min\s+felt brutal/);
     assert.equal(await page.locator('#records [data-play], #records details').count(), 0);
     await fits(); await snap('shelf');
+    assert.equal(await page.locator('#records .kcal').count(), 0);
+    await page.click('#shelfweight');
+    await page.fill('#weight', '60');
+    await shut(page, 'settings');
+    await open(page, 'shelf');
+    assert.deepEqual(await page.locator('#records .kcal').allTextContents(), ['about 80 to 120 kcal', 'about 180 to 230 kcal']);
+    assert.ok((await saved()).every((r) => !('weightKg' in r)));
   }),
   // sore legs: pick areas, and whole body never mixes with them
   focus: () => phone('focus', async (page, snap) => {

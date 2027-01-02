@@ -183,3 +183,31 @@ test('editing an old workout distinguishes the one known best from actual added 
     assert.equal(stats.moves[0].best.reps, count ? 12 : 10);
   }
 });
+
+test('MCP estimates use recorded weight first and add unrounded ranges before rounding totals', () => {
+  const saved = gig('2026-12-30', { place: 'gym', weightKg: 70, seconds: 906 });
+  const old = gig('2026-12-29', { place: 'gym', seconds: 906 });
+  const missing = gig('2026-12-28', { seconds: undefined });
+  const history = [saved, old, missing], context = { ...when, weightKg: 60 };
+  const { workouts, notes } = getWorkouts(history, {}, context);
+  assert.deepEqual(workouts.map((w) => w.estimated_calories), ['about 60 to 90 kcal', 'about 50 to 80 kcal', undefined]);
+  assert.match(notes.join(' '), /estimate/);
+  assert.ok(!JSON.stringify(workouts).includes('weightKg'));
+  const stats = getStats(history, undefined, {}, context);
+  assert.equal(stats.estimated_calories, 'about 110 to 160 kcal');
+  assert.equal(stats.workouts_with_estimates, 2);
+  assert.equal(stats.by_type.gym.estimated_calories, stats.estimated_calories);
+  assert.equal(stats.weeks.at(-1).estimated_calories, stats.estimated_calories);
+  assert.match(stats.notes.join(' '), /estimate/);
+  assert.equal(getStats([old], undefined, {}, when).estimated_calories, undefined);
+  assert.equal(getWorkouts([old], {}, when).workouts[0].estimated_calories, undefined);
+});
+
+test('MCP snapshots the profile on an outing and keeps it on retries', () => {
+  const args = { kind: 'bike', minutes: 30 };
+  const { gig: ride } = planOuting(args, [], 123, { ...when, weightKg: 60 });
+  const retry = planOuting(args, [ride], 123, { ...when, weightKg: 90 });
+  assert.equal(fromRow(toRow(ride)).weightKg, 60);
+  assert.equal(retry.gig.weightKg, 60);
+  assert.equal(getWorkouts([ride], {}, when).workouts[0].estimated_calories, 'about 120 to 150 kcal');
+});
