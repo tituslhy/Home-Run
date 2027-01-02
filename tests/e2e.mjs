@@ -241,6 +241,19 @@ const jobs = {
     assert.match(await text(page, 'settingsnote'), /doesn.t look like/);
     assert.equal(await page.locator('#records b b').count(), 0);
   }),
+  // the home screen at 52 degrees has a line that swears, but never with the girls
+  ears: () => phone('ears', async (page) => {
+    const gig = { seed: 1, bpm: 90, layers: ['drums'], moves: ['bridge'], reps: 60, seconds: 960, minutes: 25, place: 'gym', title: 'Unhinged' };
+    await page.evaluate((g) => localStorage.setItem('dadband.v1', JSON.stringify({ v: 2, gigs: [1, 2, 3, 4].map((d) => ({ ...g, date: `2026-12-0${d}T05:00:00.000Z` })) })), gig);
+    await page.reload();
+    assert.match(await text(page, 'mood'), /Still bloody hot in here/);
+    await pick(page, 'place-girls');
+    assert.match(await text(page, 'mood'), /Still really hot in here/);
+    await page.reload(); // it remembers who you play with
+    assert.match(await text(page, 'mood'), /Still really hot in here/);
+    await pick(page, 'place-gym');
+    assert.match(await text(page, 'mood'), /Still bloody hot in here/);
+  }),
   nudge: () => phone('nudge', async (page, snap) => {
     assert.ok(await page.locator('#last').isHidden()); // nothing to say before the first gig
     await page.clock.install({ time: new Date(2026, 11, 31, 17) });

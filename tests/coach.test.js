@@ -60,6 +60,21 @@ test('small ears and girls both choose clean recordings and clean captions', () 
   assert.ok(rest.includes('Damn, you just nailed it! Little One thinks you can lift a house. Sounds about right.'));
 });
 
+test('home, song titles and the encore stay clean with the girls even when swearing is on', () => {
+  const swears = /damn|bloody|\bhell\b|shit|fuck/i;
+  const moods = Array.from({ length: 81 }, (_, i) => copy.mood({ degrees: 20 + i, venue: 0, soldOut: [] }));
+  const lines = [...moods, ...copy.QUOTES, ...copy.END, ...Object.values(copy.SONGS).flat()];
+  copy.configure({ mild: false });
+  assert.match(copy.say(copy.mood({ degrees: 52, venue: 0, soldOut: [] })), /Still bloody hot/); // his own gigs keep the swearing
+  assert.match(copy.say(copy.mood({ degrees: 52, venue: 0, soldOut: [] }), true), /Still really hot/);
+  for (const words of lines) assert.doesNotMatch(copy.say(words, true), swears);
+
+  // main.js needs a browser, so check its source: whatever picks the words must also ask who is listening.
+  const calls = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8').split('\n').filter((l) => /copy\.(say|spoken)\(/.test(l));
+  assert.ok(calls.length >= 4);
+  for (const call of calls) assert.match(call, /, mildNow\(\)\)/, call.trim());
+});
+
 function room() {
   const ducks = [], starts = [], stopped = [], shown = [], voice = {};
   const ctx = {

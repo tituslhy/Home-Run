@@ -1,16 +1,18 @@
 # Dad Band coach handoff
 
-Branch `codex/coach-voice` starts from merged calorie PR #16. The first coach commit is `e46ad34`. No coach PR or deployment yet.
+The coach PR comes from branch `claude/clean-home-screen`, which holds all of `codex/coach-voice` plus the home screen fix. Push further work there, or it won't be in the PR. The first coach commit is `e46ad34`. Not merged or deployed yet.
 
 ## Done
 
 294 offline MP3 clips share the band's Web Audio clock. Music dips for speech and both pause together. No browser speech engine or speech retries. Both new jokes have recordings. The 280 unit tests and 14 muted Chromium scenarios passed before restoring the two original captions below. All clips decoded. The iPhone preview covered one exercise only.
 
+The home screen's 52 degree line no longer swears with the girls. Version 0.1.17 and 281 unit tests pass. The browser tests have not been run since the two captions came back, and the new `ears` scenario has never been run.
+
 ## Next, in order
 
 1. Keep every existing line verbatim. Compare against `git show 0cf9e2c:js/copy.js` and the old `onBar` in `js/main.js`. Record the two original REST entries with null keys as `mailOriginal` and `houseOriginal`. They currently show captions with spoken praise. Keep the newer jokes as separate entries. Check “Next up” against the original “Next”. Use Big One and Little One in recordings. Personal names stay on the device.
 2. Keep every girls workout clean even with mild off. Check all exercise cues, countdowns, swaps, praise and rests by ear. Keep `mildNow()` and `copy.spoken` in sync. Check for voice drift on unusual weights and kids’ prompts.
-3. Bump the version in sw.js, package.json and index.html together. Run `npm test`, then `npm start` and `node tests/e2e.mjs` with Playwright. Keep speakers disconnected for tests. Verify on an actual iPhone Home Screen install over HTTPS, including offline, pause, side changes and the cue after “Warm up!”. Open a separate coach PR when ready.
+3. Bump the version in sw.js, package.json and index.html together when you add the recordings. Run `npm test`, then `npm start` and `node tests/e2e.mjs` with Playwright. Keep speakers disconnected for tests. Verify on an actual iPhone Home Screen install over HTTPS, including offline, pause, side changes and the cue after “Warm up!”.
 
 ## Add recordings
 

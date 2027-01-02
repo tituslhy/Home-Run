@@ -184,7 +184,7 @@ function renderHeat() {
   } else {
     const r = room(state.gigs);
     showRoom(r);
-    lines([copy.say(copy.mood(r))]);
+    lines([copy.say(copy.mood(r), mildNow())]);
   }
   if (still.matches) drawPoster(0);
 }
